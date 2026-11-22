@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JARVIS Operator</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='11' fill='none' stroke='%2300e5ff' stroke-width='3'/><circle cx='16' cy='16' r='3' fill='%2300e5ff'/></svg>">
+<style>
+  :root { --bg: #050b12; --panel: #0b1621; --line: #16314a; --text: #dcefff; --dim: #7f9bb3; --c: #00d8f0; --ok: #3ddc97; --warn: #f5b942; --bad: #ff5d73; --vio: #a99bff; }
+  :root[data-theme="light"] { --bg: #f3f7fb; --panel: #fff; --line: #d3e0ec; --text: #0e2233; --dim: #557086; --c: #007f99; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 14px 24px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 18px; letter-spacing: .2em; color: var(--c); font-weight: 600; }
+  header nav { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+  a, button, input, textarea { font: inherit; }
+  .btn { background: transparent; color: var(--text); border: 1px solid var(--line); padding: 7px 14px; border-radius: 8px; cursor: pointer; text-decoration: none; font-size: 13px; }
+  .btn:hover { border-color: var(--c); }
+  .btn.primary { background: var(--c); color: #001018; border-color: var(--c); font-weight: 600; }
+  .btn.ok { background: var(--ok); color: #00140a; border-color: var(--ok); font-weight: 600; }
+  .btn.bad { border-color: var(--bad); color: var(--bad); }
+  .btn.sm { padding: 3px 10px; font-size: 12px; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+  main { padding: 20px 24px 40px; max-width: 1400px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-width: 0; }
+  .card h2 { margin: 0; font-size: 13px; letter-spacing: .15em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+  .head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  .head > :nth-child(2) { margin-left: auto; }
+  input, textarea { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 14px; min-width: 0; }
+  .hint { font-size: 12.5px; color: var(--dim); }
+  .command { display: flex; gap: 10px; }
+  .command textarea { flex: 1; resize: vertical; min-height: 48px; font-size: 16px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .chip { font-size: 12px; border: 1px solid var(--line); border-radius: 99px; padding: 3px 10px; cursor: pointer; color: var(--dim); background: none; }
+  .chip:hover { color: var(--text); border-color: var(--c); }
+  .grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 16px; }
+  .screen { position: relative; background: #000; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); aspect-ratio: 16/10; display: grid; place-items: center; }
+  .screen img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .screen .empty { color: var(--dim); font-size: 14px; text-align: center; padding: 20px; }
+  .status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 2px 10px; border-radius: 99px; border: 1px solid var(--line); text-transform: uppercase; letter-spacing: .08em; }
+  .status i { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); }
+  .status.running i { background: var(--c); animation: pulse 1s infinite; } .status.waiting i { background: var(--warn); animation: pulse .6s infinite; }
+  .status.done i { background: var(--ok); } .status.failed i, .status.stopped i { background: var(--bad); } .status.needs i { background: var(--warn); }
+  @keyframes pulse { 50% { opacity: .3; } }
+  .goal { font-size: 16px; margin: 10px 0 6px; }
+  .bar { height: 4px; background: var(--line); border-radius: 4px; overflow: hidden; }
+  .bar b { display: block; height: 100%; background: var(--c); transition: width .4s; }
+  .confirm { margin-top: 12px; border: 1px solid var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); border-radius: 10px; padding: 12px; display: none; }
+  .confirm.on { display: block; }
+  .confirm .row { display: flex; gap: 8px; margin-top: 8px; }
+  .result { margin-top: 12px; padding: 12px; border-radius: 10px; border: 1px solid var(--line); white-space: pre-wrap; display: none; }
+  .result.on { display: block; }
+  .steps { display: flex; flex-direction: column; gap: 8px; max-height: 640px; overflow: auto; padding-right: 4px; }
+  .step { border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; cursor: pointer; background: none; color: inherit; text-align: left; width: 100%; }
+  .step:hover, .step.sel { border-color: var(--c); }
+  .step .t { display: flex; gap: 8px; align-items: baseline; }
+  .step .n { color: var(--c); font-weight: 700; font-size: 12px; min-width: 22px; }
+  .step .say { font-weight: 600; font-size: 14px; }
+  .step .act { margin-left: auto; font-size: 11px; color: var(--vio); text-transform: uppercase; letter-spacing: .06em; }
+  .step .th { font-size: 12.5px; color: var(--dim); margin-top: 3px; }
+  .step .out { font-size: 12px; margin-top: 3px; color: var(--ok); }
+  .step .out.err { color: var(--bad); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .skill { border-bottom: 1px solid var(--line); padding: 10px 0; }
+  .skill:last-child { border: 0; }
+  .skill .top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .skill b { font-size: 15px; } .skill .d { font-size: 13px; color: var(--dim); }
+  .skill ol { margin: 6px 0 6px 18px; padding: 0; font-size: 13px; color: var(--dim); }
+  .skill .inputs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .skill .inputs input { width: 160px; font-size: 13px; padding: 5px 8px; }
+  .rec { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .rec.on { border: 1px solid var(--bad); border-radius: 10px; padding: 10px; }
+  .rec .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--bad); animation: pulse .8s infinite; }
+  .run { display: flex; gap: 10px; align-items: baseline; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; cursor: pointer; }
+  .run:last-child { border: 0; } .run:hover .g { color: var(--c); }
+  .run .g { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .run small { color: var(--dim); white-space: nowrap; }
+  .tag { font-size: 11px; padding: 1px 7px; border-radius: 99px; border: 1px solid var(--line); text-transform: uppercase; }
+  .tag.done { color: var(--ok); border-color: var(--ok); } .tag.failed, .tag.stopped { color: var(--bad); border-color: var(--bad); }
+  .tag.needs { color: var(--warn); border-color: var(--warn); }
+  .safety { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .safety div { font-size: 12.5px; color: var(--dim); border-left: 2px solid var(--c); padding-left: 10px; }
+  .safety b { display: block; color: var(--text); font-size: 13px; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--c); border-radius: 10px; padding: 10px 16px; display: none; max-width: 90vw; }
+  @media (max-width: 960px) { .grid, .two { grid-template-columns: 1fr; } .safety { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 560px) { header, main { padding-left: 16px; padding-right: 16px; } .command { flex-direction: column; } .safety { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>OPERATOR</h1>
+  <span class="hint">JARVIS sees your screen and drives the mouse &amp; keyboard</span>
+  <nav><a class="btn" href="/">Command Center</a><a class="btn" href="/life">Life</a><a class="btn" href="/brain">Brain</a><a class="btn" href="/ops">Ops</a></nav>
+</header>
+<main>
+  <section class="card">
+    <div class="command">
+      <textarea id="goal" rows="2" placeholder="Tell JARVIS what to do on your PC… e.g. open Notepad and write a packing list for Goa"></textarea>
+      <button class="btn primary" id="go">Take the wheel</button>
+    </div>
+    <div class="chips" id="chips"></div>
+  </section>
+
+  <div class="grid">
+    <section class="card">
+      <div class="head"><h2>Live</h2><span class="status" id="status"><i></i><span>idle</span></span><button class="btn bad sm" id="stop" disabled>Stop</button></div>
+      <div class="screen" id="screen"><div class="empty">Nothing running. Give JARVIS a goal above.<br>It shows what it sees here, with every clickable thing numbered.</div></div>
+      <div class="goal" id="goalnow"></div>
+      <div class="bar"><b id="prog" style="width:0"></b></div>
+      <div class="confirm" id="confirm"><b>JARVIS needs your OK</b><div id="question"></div>
+        <div class="row"><button class="btn ok" id="approve">Go ahead</button><button class="btn bad" id="deny">Don't</button></div></div>
+      <div class="result" id="result"></div>
+    </section>
+    <section class="card">
+      <div class="head"><h2>Thinking</h2><span class="hint" id="stepcount"></span></div>
+      <div class="steps" id="steps"><div class="hint">Each step JARVIS takes appears here: what it saw, why, and what happened. Click a step to see its screen.</div></div>
+    </section>
+  </div>
+
+  <div class="two">
+    <section class="card">
+      <div class="head"><h2>Skills · watch &amp; learn</h2></div>
+      <div class="rec" id="rec">
+        <input id="skillname" placeholder="Skill name, e.g. send whatsapp" style="flex:1">
+        <button class="btn primary" id="teach">Watch me</button>
+      </div>
+      <p class="hint">Click <b>Watch me</b>, then just do the task yourself. JARVIS records your clicks and typing (never passwords), turns them into steps, and can repeat it later with new details — even if the screen looks a bit different.</p>
+      <div id="skills"></div>
+    </section>
+    <section class="card">
+      <div class="head"><h2>History</h2></div>
+      <div id="runs" class="hint">No runs yet.</div>
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="head"><h2>Safety</h2></div>
+    <div class="safety">
+      <div><b>You can always grab it</b>Move the mouse or press Ctrl+Alt+Q and JARVIS lets go instantly.</div>
+      <div><b>Asks before anything permanent</b>Sending, buying, posting, deleting or installing waits for your OK.</div>
+      <div><b>Never your secrets</b>It won't type passwords, OTPs or card numbers, or solve CAPTCHAs.</div>
+      <div><b>Every step logged</b>Screens and reasoning are saved here so you can see exactly what it did.</div>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+try { const t = localStorage.getItem("jarvis-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+
+const EXAMPLES = ["Open Notepad and write a short to-do list for today", "Turn on Windows dark mode",
+  "Open YouTube in Chrome and search for lofi study music", "Find today's weather in Hyderabad on Google and tell me",
+  "Open Calculator and work out 18% GST on 4,999"];
+$("chips").innerHTML = EXAMPLES.map((e) => `<button class="chip">${esc(e)}</button>`).join("");
+$("chips").onclick = (ev) => { if (ev.target.classList.contains("chip")) { $("goal").value = ev.target.textContent; $("goal").focus(); } };
+
+let state = null, viewing = null, selShot = null, lastLive = 0;
+
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => (t.style.display = "none"), 4000); }
+async function api(url, opts = {}) {
+  const r = await fetch(url, {headers: {"Content-Type": "application/json"}, ...opts});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.detail || r.statusText);
+  return j;
+}
+const post = (url, body) => api(url, {method: "POST", body: JSON.stringify(body || {})});
+
+function statusClass(s) { return s === "needs you" ? "needs" : s; }
+
+function renderLive(d) {
+  const run = viewing || d;
+  const st = $("status");
+  st.className = "status " + statusClass(run.status);
+  st.querySelector("span").textContent = viewing ? "replay · " + run.status : run.status;
+  $("stop").disabled = !d.running;
+  $("goalnow").textContent = run.goal || "";
+  const steps = run.log || [];
+  $("prog").style.width = (d.running && !viewing ? Math.min(100, 100 * d.step / (d.max || 30)) : (steps.length ? 100 : 0)) + "%";
+  $("confirm").classList.toggle("on", !!d.pending && !viewing);
+  $("question").textContent = d.pending || "";
+  const res = $("result");
+  res.classList.toggle("on", !!run.result && !(d.running && !viewing));
+  res.textContent = run.result || "";
+  res.style.borderColor = run.status === "done" ? "var(--ok)" : run.status === "needs you" ? "var(--warn)" : "var(--bad)";
+  $("stepcount").textContent = steps.length ? steps.length + " steps" : "";
+  $("steps").innerHTML = steps.length ? steps.slice().reverse().map((s) => `
+    <button class="step ${selShot === s.shot ? "sel" : ""}" data-shot="${esc(s.shot)}">
+      <div class="t"><span class="n">${s.n}</span><span class="say">${esc(s.say)}</span><span class="act">${esc(s.action)}</span></div>
+      ${s.thought ? `<div class="th">${esc(s.thought)}</div>` : ""}
+      ${s.outcome ? `<div class="out ${/^error|stopped|took over|password/i.test(s.outcome) ? "err" : ""}">→ ${esc(s.outcome)}</div>` : ""}
+    </button>`).join("") : `<div class="hint">Each step JARVIS takes appears here: what it saw, why, and what happened. Click a step to see its screen.</div>`;
+  const rid = run.id;
+  let src = null;
+  if (selShot && rid) src = `/api/operator/shot/${rid}/${selShot}`;
+  else if (d.running && !viewing) { if (Date.now() - lastLive > 1200) { src = "/api/operator/live?t=" + Date.now(); lastLive = Date.now(); } else src = undefined; }
+  else if (rid && steps.length) src = `/api/operator/shot/${rid}/${steps[steps.length - 1].shot}`;
+  if (src) $("screen").innerHTML = `<img alt="What JARVIS saw" src="${src}">`;
+}
+
+function renderSkills(d) {
+  const teaching = d.teaching;
+  $("rec").className = "rec" + (teaching ? " on" : "");
+  $("rec").innerHTML = teaching
+    ? `<span class="dot"></span><b style="flex:1">Watching you do “${esc(teaching)}”…</b><button class="btn ok" id="tdone">Done — learn it</button><button class="btn sm" id="tcancel">Cancel</button>`
+    : `<input id="skillname" placeholder="Skill name, e.g. send whatsapp" style="flex:1"><button class="btn primary" id="teach">Watch me</button>`;
+  if (teaching) {
+    $("tdone").onclick = async () => { $("tdone").disabled = true; $("tdone").textContent = "Learning…"; try { toast((await post("/api/operator/teach", {action: "stop"})).message); } catch (e) { toast(e.message); } refresh(); };
+    $("tcancel").onclick = async () => { toast((await post("/api/operator/teach", {action: "cancel"})).message); refresh(); };
+  } else {
+    $("teach").onclick = async () => {
+      const name = $("skillname").value.trim();
+      if (!name) return toast("Name the skill first.");
+      try { toast((await post("/api/operator/teach", {action: "start", name})).message); } catch (e) { toast(e.message); }
+      refresh();
+    };
+  }
+  const sk = d.skills || [];
+  $("skills").innerHTML = sk.length ? sk.map((s, i) => `
+    <div class="skill" data-i="${i}">
+      <div class="top"><b>${esc(s.name)}</b><span class="hint">${s.runs || 0} runs</span>
+        <button class="btn primary sm" data-run="${i}" style="margin-left:auto">Run</button><button class="btn sm" data-del="${i}">Delete</button></div>
+      <div class="d">${esc(s.description)}</div>
+      <ol>${(s.steps || []).map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
+      ${(s.inputs || []).length ? `<div class="inputs">${s.inputs.map((n) => `<input data-input="${esc(n)}" placeholder="${esc(n)}">`).join("")}</div>` : ""}
+    </div>`).join("") : `<p class="hint">No skills yet.</p>`;
+  $("skills").onclick = async (ev) => {
+    const run = ev.target.dataset.run, del = ev.target.dataset.del;
+    if (run !== undefined) {
+      const s = sk[run], box = ev.target.closest(".skill"), inputs = {};
+      box.querySelectorAll("[data-input]").forEach((el) => { if (el.value.trim()) inputs[el.dataset.input] = el.value.trim(); });
+      try { toast((await post(`/api/operator/skill/${encodeURIComponent(s.name)}/run`, {inputs})).message); viewing = null; selShot = null; } catch (e) { toast(e.message); }
+      refresh();
+    } else if (del !== undefined) {
+      if (!confirm(`Forget the skill “${sk[del].name}”?`)) return;
+      await api(`/api/operator/skill/${encodeURIComponent(sk[del].name)}`, {method: "DELETE"});
+      refresh();
+    }
+  };
+}
+
+function renderRuns(d) {
+  const runs = d.runs || [];
+  $("runs").innerHTML = runs.length ? runs.map((r) => `
+    <div class="run" data-id="${esc(r.id)}"><span class="tag ${statusClass(r.status)}">${esc(r.status)}</span>
+      <span class="g" title="${esc(r.goal)}">${esc(r.goal)}</span><small>${r.steps} steps · ${esc((r.started || "").slice(5, 16).replace("T", " "))}</small></div>`).join("")
+    : "No runs yet.";
+}
+$("runs").onclick = async (ev) => {
+  const row = ev.target.closest(".run");
+  if (!row) return;
+  try { viewing = await api("/api/operator/run/" + row.dataset.id); selShot = null; renderLive(state); window.scrollTo({top: 0, behavior: "smooth"}); } catch (e) { toast(e.message); }
+};
+$("steps").onclick = (ev) => {
+  const b = ev.target.closest(".step");
+  if (!b) return;
+  selShot = selShot === b.dataset.shot ? null : b.dataset.shot;
+  renderLive(state);
+};
+
+let skillsSig = "";
+async function refresh() {
+  try {
+    const d = await api("/api/operator");
+    state = d;
+    if (d.running && viewing) viewing = null;
+    renderLive(d);
+    const sig = JSON.stringify([d.skills, d.teaching]);
+    if (sig !== skillsSig || !document.querySelector("#rec input, #rec button")) { renderSkills(d); skillsSig = sig; }
+    renderRuns(d);
+  } catch (e) { /* server restarting */ }
+  clearTimeout(refresh.h);
+  refresh.h = setTimeout(refresh, state && (state.running || state.teaching) ? 1500 : 6000);
+}
+
+$("go").onclick = async () => {
+  const goal = $("goal").value.trim();
+  if (!goal) return $("goal").focus();
+  $("go").disabled = true;
+  try { await post("/api/operator/start", {goal}); viewing = null; selShot = null; toast("JARVIS is taking the wheel — move the mouse or press Ctrl+Alt+Q to stop."); }
+  catch (e) { toast(e.message); }
+  $("go").disabled = false;
+  setTimeout(refresh, 400);
+};
+$("goal").onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("go").click(); } };
+$("stop").onclick = async () => { toast((await post("/api/operator/control", {action: "stop"})).message); refresh(); };
+$("approve").onclick = async () => { await post("/api/operator/control", {action: "approve"}); refresh(); };
+$("deny").onclick = async () => { await post("/api/operator/control", {action: "deny"}); refresh(); };
+refresh();
+</script>
+</body>
+</html>

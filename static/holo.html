@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>JARVIS Holo</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='12' fill='none' stroke='%2300e5ff' stroke-width='2'/><circle cx='16' cy='16' r='6' fill='%2300e5ff'/></svg>">
+<style>
+  :root { --c: #00e5ff; --dim: #6f97b3; --text: #dff6ff; --bg: #000307; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 15px/1.45 "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+  canvas { position: fixed; inset: 0; display: block; }
+  .panel { position: fixed; padding: 10px 14px; border: 1px solid rgba(0, 229, 255, .28); background: rgba(0, 20, 32, .35); backdrop-filter: blur(4px);
+           border-radius: 10px; font-size: 13px; max-width: min(340px, 42vw); text-shadow: 0 0 8px rgba(0, 229, 255, .5); }
+  .panel h4 { margin: 0 0 4px; font-size: 10.5px; letter-spacing: .25em; color: var(--c); font-weight: 600; }
+  #clock { top: 18px; left: 22px; } #clock b { font-size: 34px; font-weight: 300; letter-spacing: .05em; display: block; line-height: 1.1; }
+  #wx { top: 18px; right: 22px; text-align: right; }
+  #tasks { bottom: 120px; left: 22px; } #sys { bottom: 120px; right: 22px; text-align: right; }
+  .panel ul { margin: 0; padding: 0; list-style: none; } .panel li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #talk { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); width: min(760px, calc(100vw - 32px)); text-align: center; }
+  #state { font-size: 11px; letter-spacing: .35em; color: var(--c); text-transform: uppercase; }
+  #heard { color: var(--dim); font-size: 14px; min-height: 20px; margin-top: 4px; }
+  #reply { font-size: 17px; min-height: 24px; margin-top: 2px; text-shadow: 0 0 10px rgba(0, 229, 255, .45); }
+  #bar { position: fixed; top: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; }
+  #bar button, #gate button { background: rgba(0, 20, 32, .5); color: var(--text); border: 1px solid rgba(0, 229, 255, .35); border-radius: 99px; padding: 5px 13px; font: inherit; font-size: 12px; cursor: pointer; }
+  #bar button:hover { border-color: var(--c); }
+  #gate { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(0, 3, 7, .82); z-index: 10; text-align: center; padding: 16px; }
+  #gate h1 { font-weight: 300; letter-spacing: .4em; color: var(--c); margin: 0 0 8px; }
+  #gate p { color: var(--dim); max-width: 440px; margin: 0 auto 16px; }
+  #gate button { font-size: 15px; padding: 10px 26px; background: var(--c); color: #001018; font-weight: 600; }
+  #gate input { background: transparent; border: 1px solid rgba(0, 229, 255, .35); color: var(--text); border-radius: 8px; padding: 8px 10px; font: inherit; margin-bottom: 12px; text-align: center; }
+  :focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+  @media (max-width: 640px) { .panel { max-width: 46vw; font-size: 11.5px; } #clock b { font-size: 24px; } #tasks, #sys { bottom: 140px; } #wx { display: none; } }
+</style>
+<script type="importmap">{"imports": {"three": "https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
+</head>
+<body>
+<div id="gate"><div><h1>J.A.R.V.I.S.</h1><p id="gatehint">Tap to bring JARVIS online. Then just say “Jarvis …” or tap the orb to talk.</p>
+  <div><input id="room" placeholder="Room name (e.g. Bedroom)"></div><button id="start">Activate</button></div></div>
+<div class="panel" id="clock"><h4>LOCAL TIME</h4><b id="time">--:--</b><span id="date"></span></div>
+<div class="panel" id="wx"><h4>CONDITIONS</h4><div id="weather">—</div></div>
+<div class="panel" id="tasks"><h4>PRIORITIES</h4><ul id="tasklist"><li>—</li></ul></div>
+<div class="panel" id="sys"><h4>SYSTEMS</h4><ul id="syslist"><li>—</li></ul></div>
+<div id="bar"><button id="fs">Full screen</button><button id="mute">Wake word: on</button></div>
+<div id="talk"><div id="state">offline</div><div id="heard"></div><div id="reply"></div></div>
+<script type="module">
+import * as THREE from "three";
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const isSat = location.pathname.startsWith("/satellite");
+let room = params.get("room") || (() => { try { return localStorage.getItem("jarvis-room"); } catch (e) { return null; } })() || (isSat ? "" : "Holo");
+$("room").value = room;
+if (!isSat) $("room").style.display = "none";
+
+// ---------- scene
+const renderer = new THREE.WebGLRenderer({antialias: true, alpha: true});
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
+camera.position.set(0, 0, 6.2);
+const N = 4200, base = new Float32Array(N * 3), pos = new Float32Array(N * 3);
+for (let i = 0; i < N; i++) {  // fibonacci sphere
+  const y = 1 - (i / (N - 1)) * 2, r = Math.sqrt(1 - y * y), th = i * 2.39996323;
+  base.set([Math.cos(th) * r, y, Math.sin(th) * r], i * 3);
+}
+pos.set(base);
+const geo = new THREE.BufferGeometry();
+geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+const mat = new THREE.PointsMaterial({size: 0.028, color: 0x00e5ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false});
+const orb = new THREE.Points(geo, mat);
+orb.scale.setScalar(1.45);
+scene.add(orb);
+const core = new THREE.Mesh(new THREE.SphereGeometry(0.42, 32, 32), new THREE.MeshBasicMaterial({color: 0x00e5ff, transparent: true, opacity: 0.18}));
+scene.add(core);
+const rings = [];
+for (const [r, tilt, op] of [[2.3, 1.2, .5], [2.65, 1.9, .3], [3.05, 0.5, .22]]) {
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.006, 8, 180), new THREE.MeshBasicMaterial({color: 0x00e5ff, transparent: true, opacity: op}));
+  ring.rotation.x = tilt; scene.add(ring); rings.push(ring);
+}
+const ticks = new THREE.Group();
+for (let i = 0; i < 60; i++) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.012, i % 5 ? 0.06 : 0.14, 0.01), new THREE.MeshBasicMaterial({color: 0x00e5ff, transparent: true, opacity: .55}));
+  const a = i / 60 * Math.PI * 2; m.position.set(Math.cos(a) * 3.4, Math.sin(a) * 3.4, 0); m.rotation.z = a - Math.PI / 2; ticks.add(m);
+}
+scene.add(ticks);
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.position.z = w < h ? 9 : 6.2; camera.updateProjectionMatrix(); }
+addEventListener("resize", resize); resize();
+
+const COLORS = {offline: 0x3a5566, idle: 0x00e5ff, listening: 0x3ddc97, thinking: 0xa99bff, speaking: 0x00e5ff};
+let state = "offline", level = 0, t0 = performance.now();
+const target = new THREE.Color(COLORS.offline);
+function setState(s, label) { state = s; target.set(COLORS[s] || COLORS.idle); $("state").textContent = label || s; }
+
+// ---------- audio levels (mic + JARVIS voice)
+let actx, micAn, outAn, buf;
+async function audioInit() {
+  actx = new (window.AudioContext || window.webkitAudioContext)();
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}});
+    micAn = actx.createAnalyser(); micAn.fftSize = 512; actx.createMediaStreamSource(stream).connect(micAn);
+  } catch (e) { $("heard").textContent = "Microphone blocked — allow it in the browser to talk."; }
+  outAn = actx.createAnalyser(); outAn.fftSize = 512; outAn.connect(actx.destination);
+  buf = new Uint8Array(512);
+}
+function rms(an) { if (!an) return 0; an.getByteTimeDomainData(buf); let s = 0; for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; s += v * v; } return Math.sqrt(s / buf.length); }
+
+function frame(now) {
+  const t = (now - t0) / 1000;
+  const lv = state === "speaking" ? rms(outAn) * 3 : rms(micAn) * (state === "listening" ? 4 : 1.5);
+  level += (Math.min(1, lv) - level) * 0.18;
+  const amp = 0.04 + level * 0.5 + (state === "thinking" ? 0.08 : 0);
+  for (let i = 0; i < N; i++) {
+    const x = base[i * 3], y = base[i * 3 + 1], z = base[i * 3 + 2];
+    const n = Math.sin(x * 4 + t * 1.7) * Math.cos(y * 5 - t * 1.3) * Math.sin(z * 3 + t * (state === "thinking" ? 4 : 1));
+    const k = 1 + n * amp;
+    pos[i * 3] = x * k; pos[i * 3 + 1] = y * k; pos[i * 3 + 2] = z * k;
+  }
+  geo.attributes.position.needsUpdate = true;
+  orb.rotation.y = t * 0.12; orb.rotation.x = Math.sin(t * 0.2) * 0.2;
+  mat.color.lerp(target, 0.06); core.material.color.lerp(target, 0.06); rings.forEach((r) => r.material.color.lerp(target, 0.06));
+  core.scale.setScalar(1 + level * 1.4 + Math.sin(t * 2) * 0.03);
+  rings[0].rotation.z = t * 0.3; rings[1].rotation.z = -t * 0.22; rings[2].rotation.y = t * 0.15;
+  ticks.rotation.z = -t * 0.05 - (state === "thinking" ? t * 0.6 : 0);
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ---------- data panels
+function tick() { const d = new Date(); $("time").textContent = d.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}); $("date").textContent = d.toLocaleDateString(undefined, {weekday: "long", day: "numeric", month: "long"}); }
+setInterval(tick, 1000); tick();
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+async function data() {
+  try {
+    const d = await (await fetch("/api/hud")).json();
+    $("weather").textContent = (d.weather || "—").split(". ")[0];
+    $("tasklist").innerHTML = (d.tasks || []).slice(0, 5).map((t) => `<li>▸ ${esc(t)}</li>`).join("") || "<li>Clear skies.</li>";
+    const s = d.stats || {};
+    $("syslist").innerHTML = [s.cpu != null && `CPU ${Math.round(s.cpu)}%`, s.ram != null && `RAM ${Math.round(s.ram)}%`, s.battery != null && `Battery ${Math.round(s.battery)}%`,
+      d.study && d.study.due && `${d.study.due} cards due`, d.money && d.money.budget && `Budget ${Math.round(d.money.month / d.money.budget * 100)}%`,
+      d.operator && d.operator.status !== "idle" && `Operator ${d.operator.status}`, d.phone && `Phone ${d.phone}`].filter(Boolean).map((x) => `<li>${esc(x)}</li>`).join("") || "<li>Nominal</li>";
+  } catch (e) {}
+}
+data(); setInterval(data, 30000);
+
+// ---------- voice
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const WAKE = /\b(?:hey |hi |ok |okay )?(jarvis|jarvi|travis|javis)\b[,.!?]?\s*/i;
+let rec = null, wakeOn = true, capturing = false, busy = false, audio = null;
+function words(s) { return s.trim().split(/\s+/).filter(Boolean).length; }
+
+async function ask(text) {
+  text = text.trim(); if (!text || busy) return;
+  busy = true; capturing = false;
+  $("heard").textContent = "“" + text + "”"; $("reply").textContent = ""; setState("thinking", "processing");
+  try {
+    const r = await fetch("/api/satellite/ask", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({text, room: room || "satellite"})});
+    const j = await r.json();
+    await speak(j.reply || j.detail || "Something went wrong.");
+  } catch (e) { $("reply").textContent = "Lost connection to JARVIS."; }
+  busy = false; setState("idle", wakeOn ? "say “Jarvis”" : "tap the orb");
+}
+function speak(text) {
+  return new Promise((res) => {
+    $("reply").textContent = text; setState("speaking", "speaking");
+    try { rec && rec.abort(); } catch (e) {}
+    audio = new Audio("/tts?text=" + encodeURIComponent(text.slice(0, 900)));
+    audio.crossOrigin = "anonymous";
+    try { actx.createMediaElementSource(audio).connect(outAn); } catch (e) {}
+    const done = () => { res(); setTimeout(listen, 300); };
+    audio.onended = done; audio.onerror = () => { const u = new SpeechSynthesisUtterance(text); u.onend = done; speechSynthesis.speak(u); };
+    audio.play().catch(audio.onerror);
+  });
+}
+function listen() {
+  if (!SR || busy) return;
+  try { rec && rec.abort(); } catch (e) {}
+  rec = new SR(); rec.lang = "en-IN"; rec.continuous = true; rec.interimResults = true;
+  rec.onresult = (e) => {
+    let fin = "", inter = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) (e.results[i].isFinal ? (fin += e.results[i][0].transcript) : (inter += e.results[i][0].transcript));
+    if (capturing) { $("heard").textContent = inter || fin; if (fin) ask(fin.replace(WAKE, "")); return; }
+    if (!wakeOn) return;
+    const txt = fin || inter;
+    if (WAKE.test(txt)) {
+      const rest = txt.split(WAKE).pop() || "";
+      if (fin && words(rest) >= 2) ask(rest);
+      else if (fin || !rest) beginCapture();
+    }
+  };
+  rec.onend = () => { if (!busy && state !== "speaking") setTimeout(listen, 250); };
+  rec.onerror = (e) => { if (e.error === "not-allowed") { $("heard").textContent = "Microphone permission denied."; setState("offline"); } };
+  try { rec.start(); } catch (e) {}
+}
+function beginCapture() { capturing = true; setState("listening", "listening"); $("heard").textContent = "…"; try { new Audio("data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=").play(); } catch (e) {} }
+
+renderer.domElement.addEventListener("click", () => { if (state === "offline") return; if (state === "speaking" && audio) { audio.pause(); audio.onended && audio.onended(); return; } beginCapture(); listen(); });
+addEventListener("keydown", (e) => { if (e.code === "Space" && document.activeElement.tagName !== "INPUT") { e.preventDefault(); renderer.domElement.click(); } });
+$("fs").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+$("mute").onclick = () => { wakeOn = !wakeOn; $("mute").textContent = "Wake word: " + (wakeOn ? "on" : "off"); setState("idle", wakeOn ? "say “Jarvis”" : "tap the orb"); };
+$("start").onclick = async () => {
+  room = $("room").value.trim() || room || "Satellite";
+  try { localStorage.setItem("jarvis-room", room); } catch (e) {}
+  await audioInit();
+  $("gate").remove();
+  if (!SR) { $("heard").textContent = "This browser has no speech recognition — use Chrome. You can still watch the HUD."; setState("idle", "display only"); return; }
+  setState("idle", "say “Jarvis”"); listen();
+  try { navigator.wakeLock && navigator.wakeLock.request("screen"); } catch (e) {}
+};
+if (!window.isSecureContext) $("gatehint").textContent = "This page isn't on a secure connection, so the browser blocks the microphone. Use the pairing link from the Lab page (https).";
+</script>
+</body>
+</html>

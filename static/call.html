@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JARVIS Call</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M8 4l5 6-3 3a14 14 0 0 0 9 9l3-3 6 5-3 4C14 28 4 18 4 7z' fill='%2300e5ff'/></svg>">
+<style>
+  :root { --bg: #050b12; --panel: #0b1621; --line: #16314a; --text: #dcefff; --dim: #7f9bb3; --c: #00d8f0; --ok: #3ddc97; --warn: #f5b942; --bad: #ff5d73; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 40px; }
+  h1 { margin: 0; font-size: 18px; letter-spacing: .2em; color: var(--c); font-weight: 600; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-top: 14px; }
+  .status { display: flex; align-items: center; gap: 10px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--dim); }
+  .live .dot { background: var(--ok); animation: p 1s infinite; } .dialing .dot { background: var(--warn); animation: p .5s infinite; } .ended .dot { background: var(--bad); }
+  @keyframes p { 50% { opacity: .3; } }
+  .who { font-size: 22px; font-weight: 600; } .goal { color: var(--dim); font-size: 13.5px; }
+  .tx { display: flex; flex-direction: column; gap: 8px; max-height: 50vh; overflow: auto; }
+  .m { padding: 8px 12px; border-radius: 10px; max-width: 85%; font-size: 14px; }
+  .m.them { background: #12263a; align-self: flex-start; } .m.jarvis { background: color-mix(in srgb, var(--c) 18%, transparent); align-self: flex-end; border: 1px solid var(--c); }
+  .m small { display: block; font-size: 10.5px; color: var(--dim); text-transform: uppercase; letter-spacing: .1em; }
+  .heard { color: var(--dim); font-style: italic; min-height: 22px; margin-top: 8px; }
+  .row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  input { flex: 1; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; min-width: 0; }
+  .btn { background: transparent; color: var(--text); border: 1px solid var(--line); padding: 7px 14px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 13.5px; }
+  .btn.bad { border-color: var(--bad); color: var(--bad); } .btn.primary { background: var(--c); color: #001018; border-color: var(--c); font-weight: 600; }
+  .hint { font-size: 12.5px; color: var(--dim); }
+  .summary { border-left: 3px solid var(--ok); padding-left: 10px; }
+  :focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>CALL AGENT</h1>
+  <div class="card status" id="st"><span class="dot"></span><div><div class="who" id="who">No call</div><div class="goal" id="goal"></div></div></div>
+  <div class="card">
+    <p class="hint" id="tip">Put the phone on <b>speaker</b> right next to the PC. JARVIS talks through the PC speakers and listens with the PC microphone. Click <b>Start listening</b> once so the browser allows the mic.</p>
+    <div class="tx" id="tx"></div>
+    <div class="heard" id="heard"></div>
+    <div class="row"><button class="btn primary" id="arm">Start listening</button><button class="btn bad" id="end">Hang up</button></div>
+    <div class="row"><input id="say" placeholder="Type what the other person said (if the mic misses it)…"><button class="btn" id="send">Send</button></div>
+  </div>
+  <div class="card summary" id="sum" hidden></div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let call = null, rec = null, speaking = false, armed = false, opened = false, busy = false;
+
+function draw() {
+  const c = call || {status: "none", transcript: []};
+  $("st").className = "card status " + c.status;
+  $("who").textContent = c.who ? `${c.who} · ${c.status}` : "No call";
+  $("goal").textContent = c.goal || "";
+  $("tx").innerHTML = (c.transcript || []).map((t) => `<div class="m ${t.who}"><small>${t.who === "them" ? "Them" : "JARVIS"}</small>${esc(t.text)}</div>`).join("");
+  $("tx").scrollTop = 1e9;
+  if (c.status === "ended") { $("sum").hidden = false; $("sum").innerHTML = `<b>Summary</b><br>${esc(c.summary)}`; stop(); }
+}
+async function poll() {
+  try { const j = await (await fetch("/api/call")).json(); call = j.call; draw();
+    if (call && call.status === "live" && armed && !opened) { opened = true; turn(""); }
+  } catch (e) {}
+}
+function speak(text) {
+  return new Promise((res) => {
+    speaking = true; try { rec && rec.abort(); } catch (e) {}
+    const a = new Audio("/tts?text=" + encodeURIComponent(text));
+    const done = () => { speaking = false; res(); listen(); };
+    a.onended = done; a.onerror = () => { const u = new SpeechSynthesisUtterance(text); u.onend = done; speechSynthesis.speak(u); };
+    a.play().catch(a.onerror);
+  });
+}
+async function turn(heard) {
+  if (busy) return; busy = true;
+  try {
+    const j = await (await fetch("/api/call/turn", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({heard})})).json();
+    await poll();
+    if (j.say) await speak(j.say);
+  } catch (e) {}
+  busy = false;
+}
+function listen() {
+  if (!SR || speaking || !armed || (call && call.status === "ended")) return;
+  try { rec && rec.abort(); } catch (e) {}
+  rec = new SR(); rec.lang = "en-IN"; rec.continuous = true; rec.interimResults = true;
+  rec.onresult = (e) => {
+    let fin = "", inter = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) (e.results[i].isFinal ? (fin += e.results[i][0].transcript) : (inter += e.results[i][0].transcript));
+    $("heard").textContent = inter || fin;
+    if (fin.trim() && !speaking) { $("heard").textContent = ""; turn(fin.trim()); }
+  };
+  rec.onend = () => { if (!speaking && armed) setTimeout(listen, 200); };
+  try { rec.start(); } catch (e) {}
+}
+function stop() { armed = false; try { rec && rec.abort(); } catch (e) {} }
+$("arm").onclick = () => { armed = true; $("arm").textContent = "Listening…"; $("arm").disabled = true; listen(); if (call && call.status === "live" && !opened) { opened = true; turn(""); } };
+$("end").onclick = async () => { await fetch("/api/call/end", {method: "POST"}); poll(); };
+$("send").onclick = () => { const v = $("say").value.trim(); if (v) { $("say").value = ""; turn(v); } };
+$("say").onkeydown = (e) => { if (e.key === "Enter") $("send").click(); };
+if (!SR) $("tip").textContent = "This browser has no speech recognition (use Chrome/Edge). You can still type what they say.";
+poll(); setInterval(poll, 2000);
+</script>
+</body>
+</html>

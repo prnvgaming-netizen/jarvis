@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JARVIS HUD</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='12' fill='none' stroke='%2300e5ff' stroke-width='3'/><circle cx='16' cy='16' r='5' fill='%2300e5ff'/></svg>">
+<style>
+  :root { --c: #00e5ff; --c2: #ff9f1c; --dim: rgba(0,229,255,.55); --line: rgba(0,229,255,.22); --bg: #01060b; --warn: #ff4d6d; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--c); overflow: hidden;
+    font-family: "Segoe UI", "Bahnschrift", system-ui, sans-serif; }
+  #scene { position: fixed; inset: 0; }
+  .grid-bg { position: fixed; inset: 0; pointer-events: none;
+    background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size: 48px 48px; opacity: .18; mask-image: radial-gradient(circle at center, #000 30%, transparent 75%); }
+  .scan { position: fixed; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0,229,255,.04) 0 1px, transparent 1px 3px); }
+  .hud { position: fixed; inset: 0; display: grid; grid-template-columns: 300px 1fr 300px; grid-template-rows: auto 1fr auto;
+    gap: 16px; padding: 18px; pointer-events: none; }
+  .panel { pointer-events: auto; border: 1px solid var(--line); background: rgba(0,20,30,.45); backdrop-filter: blur(4px);
+    padding: 12px 14px; position: relative; clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px)); }
+  .panel::before { content: ""; position: absolute; left: 0; top: 0; width: 40px; height: 2px; background: var(--c); box-shadow: 0 0 8px var(--c); }
+  h3 { margin: 0 0 8px; font-size: 11px; letter-spacing: .25em; font-weight: 600; color: var(--dim); text-transform: uppercase; }
+  .top { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
+  .brand { font-size: 22px; letter-spacing: .5em; font-weight: 300; text-shadow: 0 0 12px var(--c); }
+  .brand b { font-weight: 700; }
+  .clock { text-align: right; }
+  .clock .t { font-size: 34px; font-weight: 200; letter-spacing: .08em; font-variant-numeric: tabular-nums; text-shadow: 0 0 14px var(--c); }
+  .clock .d { font-size: 12px; letter-spacing: .3em; color: var(--dim); text-transform: uppercase; }
+  .col { display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow: hidden; }
+  .meter { margin: 8px 0; }
+  .meter .lbl { display: flex; justify-content: space-between; font-size: 12px; letter-spacing: .12em; }
+  .meter .bar { height: 6px; background: rgba(0,229,255,.1); margin-top: 4px; position: relative; overflow: hidden; }
+  .meter .bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, rgba(0,229,255,.3), var(--c));
+    box-shadow: 0 0 10px var(--c); transition: width .8s; }
+  .meter.hot .bar i { background: linear-gradient(90deg, rgba(255,77,109,.3), var(--warn)); box-shadow: 0 0 10px var(--warn); }
+  .spark { width: 100%; height: 46px; display: block; }
+  .kv { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; font-size: 12px; }
+  .kv span:nth-child(odd) { color: var(--dim); letter-spacing: .1em; }
+  .list { margin: 0; padding: 0; list-style: none; font-size: 12.5px; line-height: 1.45; }
+  .list li { padding: 5px 0; border-bottom: 1px dashed var(--line); color: #bff8ff; }
+  .list li:last-child { border: 0; }
+  .list li small { color: var(--dim); margin-right: 6px; font-variant-numeric: tabular-nums; }
+  .weather { font-size: 12.5px; line-height: 1.5; color: #bff8ff; white-space: pre-line; max-height: 140px; overflow: hidden; }
+  .center { display: flex; align-items: flex-end; justify-content: center; pointer-events: none; }
+  .status { text-align: center; letter-spacing: .4em; font-size: 12px; color: var(--dim); text-transform: uppercase; }
+  .status b { display: block; color: var(--c); font-size: 15px; letter-spacing: .3em; margin-bottom: 4px; text-shadow: 0 0 10px var(--c); }
+  .focus { font-size: 40px; font-weight: 200; font-variant-numeric: tabular-nums; text-align: center; text-shadow: 0 0 14px var(--c2); color: var(--c2); }
+  .bottom { grid-column: 1 / -1; display: flex; gap: 14px; align-items: stretch; }
+  .ticker { flex: 1; overflow: hidden; white-space: nowrap; font-size: 13px; color: #bff8ff; display: flex; align-items: center; }
+  .ticker .track { display: inline-block; padding-left: 100%; animation: tick 90s linear infinite; }
+  .ticker .track span { margin-right: 60px; }
+  .ticker .track span::before { content: "◆ "; color: var(--c2); }
+  @keyframes tick { to { transform: translateX(-100%); } }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  button { pointer-events: auto; background: rgba(0,229,255,.08); color: var(--c); border: 1px solid var(--line);
+    padding: 7px 12px; font: inherit; font-size: 11px; letter-spacing: .2em; text-transform: uppercase; cursor: pointer; }
+  button:hover { background: rgba(0,229,255,.2); box-shadow: 0 0 12px rgba(0,229,255,.4); }
+  button:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+  button.on { background: var(--c); color: var(--bg); }
+  .pill { display: inline-block; padding: 1px 8px; border: 1px solid var(--line); font-size: 11px; letter-spacing: .1em; margin: 2px 4px 2px 0; }
+  .pill.warn { border-color: var(--c2); color: var(--c2); }
+  @media (max-width: 900px) {
+    html, body { overflow: auto; }
+    .hud { position: relative; grid-template-columns: 1fr; padding: 16px; }
+    .center { min-height: 46vh; }
+    .bottom { flex-direction: column; }
+    .clock .t { font-size: 26px; }
+    .brand { font-size: 16px; letter-spacing: .3em; }
+  }
+  @media (prefers-reduced-motion: reduce) { .ticker .track { animation: none; padding-left: 0; } }
+</style>
+<script type="importmap">{"imports": {"three": "https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<div class="grid-bg"></div><div class="scan"></div>
+
+<div class="hud">
+  <div class="top">
+    <div class="brand"><b>J.A.R.V.I.S.</b> &nbsp;HUD</div>
+    <div class="clock"><div class="t" id="time">--:--:--</div><div class="d" id="date"></div></div>
+  </div>
+
+  <div class="col">
+    <div class="panel">
+      <h3>Systems</h3>
+      <div class="meter" id="m-cpu"><div class="lbl"><span>CPU</span><span>--</span></div><div class="bar"><i style="width:0"></i></div></div>
+      <svg class="spark" id="spark" viewBox="0 0 100 40" preserveAspectRatio="none"><polyline fill="none" stroke="#00e5ff" stroke-width="1.2" points=""/></svg>
+      <div class="meter" id="m-ram"><div class="lbl"><span>MEMORY</span><span>--</span></div><div class="bar"><i style="width:0"></i></div></div>
+      <div class="meter" id="m-disk"><div class="lbl"><span>DISK</span><span>--</span></div><div class="bar"><i style="width:0"></i></div></div>
+      <div class="meter" id="m-bat"><div class="lbl"><span>POWER</span><span>--</span></div><div class="bar"><i style="width:0"></i></div></div>
+      <div class="kv" id="kv"></div>
+    </div>
+    <div class="panel">
+      <h3>Weather</h3>
+      <div class="weather" id="weather">Set your home city in JARVIS Settings to see the weather here.</div>
+    </div>
+  </div>
+
+  <div class="center">
+    <div>
+      <div class="focus" id="focus" hidden></div>
+      <div class="status"><b id="state">ONLINE</b><span id="sub">All systems nominal</span></div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="panel">
+      <h3>Live activity</h3>
+      <ul class="list" id="feed"><li>Waiting for JARVIS…</li></ul>
+    </div>
+    <div class="panel">
+      <h3>Agenda</h3>
+      <ul class="list" id="agenda"><li>Nothing scheduled</li></ul>
+      <div id="links" style="margin-top:8px"></div>
+    </div>
+  </div>
+
+  <div class="bottom">
+    <div class="panel ticker"><div class="track" id="news"><span>Loading headlines…</span></div></div>
+    <div class="panel btns">
+      <button id="mic" type="button" aria-pressed="false">Voice reactive</button>
+      <button type="button" data-focus="25">Focus 25</button>
+      <button type="button" id="study">Study</button>
+      <button type="button" onclick="location.href='/forge'">Forge</button>
+      <button type="button" id="hand" aria-pressed="false">Hand control</button>
+      <button type="button" onclick="location.href='/scribe'">Scribe</button>
+      <button type="button" onclick="location.href='/ops'">Ops</button>
+      <button type="button" onclick="location.href='/brain'">Brain</button>
+      <button type="button" onclick="location.href='/life'">Life</button>
+      <button type="button" onclick="location.href='/operator'">Operator</button>
+      <button type="button" onclick="location.href='/lab'">Lab</button>
+      <button type="button" onclick="location.href='/holo'">Holo</button>
+      <button type="button" id="fs">Full screen</button>
+      <button type="button" onclick="location.href='/'">Command center</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from "three";
+
+// ---------------- 3D arc-reactor core
+const canvas = document.getElementById("scene");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
+camera.position.set(0, 0.6, 9);
+const C = new THREE.Color(0x00e5ff), O = new THREE.Color(0xff9f1c);
+const group = new THREE.Group(); scene.add(group);
+const add = (m) => (group.add(m), m);
+const wire = (geo, color, op) => new THREE.LineSegments(new THREE.WireframeGeometry(geo),
+  new THREE.LineBasicMaterial({ color, transparent: true, opacity: op, blending: THREE.AdditiveBlending }));
+
+const core = add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.9, 2),
+  new THREE.MeshBasicMaterial({ color: C, transparent: true, opacity: .35, blending: THREE.AdditiveBlending })));
+const coreWire = add(wire(new THREE.IcosahedronGeometry(1.15, 1), C, .6));
+const shell = add(wire(new THREE.IcosahedronGeometry(1.9, 3), C, .12));
+const rings = [2.4, 2.9, 3.5].map((r, i) => {
+  const m = add(new THREE.Mesh(new THREE.TorusGeometry(r, i === 1 ? 0.025 : 0.012, 8, 160),
+    new THREE.MeshBasicMaterial({ color: i === 1 ? O : C, transparent: true, opacity: .7, blending: THREE.AdditiveBlending })));
+  m.rotation.x = Math.PI / 2 + (i - 1) * 0.35; m.rotation.y = (i - 1) * 0.3; return m;
+});
+// segmented arc ring (reacts to voice)
+const SEG = 72, segs = [];
+for (let i = 0; i < SEG; i++) {
+  const a = i / SEG * Math.PI * 2;
+  const g = new THREE.BoxGeometry(0.05, 0.25, 0.02);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: C, transparent: true, opacity: .8, blending: THREE.AdditiveBlending }));
+  m.position.set(Math.cos(a) * 4.1, Math.sin(a) * 4.1, 0); m.rotation.z = a - Math.PI / 2;
+  group.add(m); segs.push(m);
+}
+// particles
+const N = 1400, pos = new Float32Array(N * 3);
+for (let i = 0; i < N; i++) {
+  const r = 5 + Math.random() * 9, t = Math.random() * Math.PI * 2, p = Math.acos(2 * Math.random() - 1);
+  pos.set([r * Math.sin(p) * Math.cos(t), r * Math.cos(p) * .5, r * Math.sin(p) * Math.sin(t)], i * 3);
+}
+const pg = new THREE.BufferGeometry(); pg.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+const dust = new THREE.Points(pg, new THREE.PointsMaterial({ color: C, size: 0.035, transparent: true, opacity: .6, blending: THREE.AdditiveBlending }));
+scene.add(dust);
+
+function resize() {
+  const w = innerWidth, h = Math.max(innerHeight, 400);
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener("resize", resize); resize();
+
+let level = 0, cpu = 0, thinking = false;
+const spectrum = new Float32Array(SEG);
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const clock = new THREE.Clock();
+(function loop() {
+  const t = clock.getElapsedTime(), dt = reduce ? 0 : 1;
+  const pulse = 1 + level * 0.6 + Math.sin(t * 2) * 0.03 + (thinking ? Math.sin(t * 8) * .05 : 0);
+  core.scale.setScalar(pulse); coreWire.scale.setScalar(1 + level * .3);
+  core.material.opacity = .25 + level * .6 + cpu / 400;
+  coreWire.rotation.y += 0.004 * dt + level * .05; coreWire.rotation.x += 0.002 * dt;
+  shell.rotation.y -= 0.0015 * dt; shell.rotation.z += 0.001 * dt;
+  rings.forEach((r, i) => { r.rotation.z += (i % 2 ? -1 : 1) * (0.003 + level * .03 + (thinking ? .02 : 0)) * dt; });
+  segs.forEach((s, i) => { const v = spectrum[i] || 0; s.scale.y = 1 + v * 6; s.material.opacity = .25 + v * 1.5;
+    s.material.color.copy(v > .45 ? O : C); });
+  dust.rotation.y += 0.0006 * dt;
+  group.rotation.y = Math.sin(t * .2) * .15 * dt; group.rotation.x = Math.sin(t * .13) * .08 * dt;
+  renderer.render(scene, camera);
+  requestAnimationFrame(loop);
+})();
+
+// ---------------- voice-reactive mic (optional, local only)
+const micBtn = document.getElementById("mic");
+let analyser, buf;
+micBtn.onclick = async () => {
+  if (analyser) return;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const ctx = new AudioContext(); analyser = ctx.createAnalyser(); analyser.fftSize = 256;
+    ctx.createMediaStreamSource(stream).connect(analyser); buf = new Uint8Array(analyser.frequencyBinCount);
+    micBtn.classList.add("on"); micBtn.setAttribute("aria-pressed", "true"); micBtn.textContent = "Listening";
+    (function meter() {
+      analyser.getByteFrequencyData(buf);
+      let sum = 0; for (let i = 0; i < SEG; i++) { const v = buf[Math.floor(i / SEG * 64) + 2] / 255; spectrum[i] = spectrum[i] * .6 + v * .4; sum += v; }
+      level = level * .7 + (sum / SEG) * .3; requestAnimationFrame(meter);
+    })();
+  } catch { micBtn.textContent = "Mic blocked"; }
+};
+// idle shimmer when mic is off
+setInterval(() => { if (!analyser) for (let i = 0; i < SEG; i++) spectrum[i] = Math.max(0, Math.sin(i * .5 + Date.now() / 300) * .12 * (thinking ? 3 : 1) + cpu / 600); }, 50);
+
+// ---------------- clock
+const $ = (id) => document.getElementById(id);
+setInterval(() => { const d = new Date();
+  $("time").textContent = d.toLocaleTimeString("en-GB");
+  $("date").textContent = d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+}, 1000);
+
+// ---------------- live data
+const cpuHist = [];
+function meter(id, pct, label, hot = 85) {
+  const el = $(id); el.querySelector(".lbl span:last-child").textContent = label;
+  el.querySelector("i").style.width = Math.max(0, Math.min(100, pct || 0)) + "%";
+  el.classList.toggle("hot", pct >= hot);
+}
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let focusLeft = 0, focusPhase = "idle", lastNews = "";
+async function poll() {
+  try {
+    const r = await fetch("/api/hud"); const d = await r.json(); const s = d.stats;
+    cpu = s.cpu;
+    meter("m-cpu", s.cpu, s.cpu.toFixed(0) + "%");
+    meter("m-ram", s.ram, `${s.ram_used} / ${s.ram_total} GB`);
+    meter("m-disk", s.disk, s.disk.toFixed(0) + "%", 90);
+    meter("m-bat", s.battery ?? 100, s.battery == null ? "AC" : s.battery + "%" + (s.plugged ? " ⚡" : ""), 101);
+    cpuHist.push(s.cpu); if (cpuHist.length > 50) cpuHist.shift();
+    $("spark").querySelector("polyline").setAttribute("points", cpuHist.map((v, i) => `${i * 2},${40 - v * .38}`).join(" "));
+    $("kv").innerHTML = `<span>NET ↓</span><span>${s.down_kbs} KB/s</span><span>NET ↑</span><span>${s.up_kbs} KB/s</span>` +
+      `<span>PROCESSES</span><span>${s.procs}</span><span>UPTIME</span><span>${s.uptime_h} h</span>`;
+    if (d.weather) $("weather").textContent = (d.city ? d.city.toUpperCase() + "\n" : "") + d.weather;
+    const feed = d.feed || [];
+    $("feed").innerHTML = feed.length ? feed.slice(0, 7).map((f) => `<li><small>${esc(f.time)}</small>${esc(f.text)}</li>`).join("") : "<li>Quiet. Say “Hey JARVIS”.</li>";
+    thinking = feed[0] && (Date.now() - new Date().setHours(...feed[0].time.split(":").map(Number), 0)) < 20000;
+    const ag = [...(d.events || []).map((e) => `<li><small>${esc(e.start.slice(11, 16) || e.start.slice(5, 10))}</small>${esc(e.title)}</li>`),
+                ...(d.tasks || []).map((t) => `<li><small>TASK</small>${esc(t)}</li>`)];
+    $("agenda").innerHTML = ag.length ? ag.slice(0, 7).join("") : "<li>Nothing scheduled</li>";
+    $("links").innerHTML = [d.phone && `<span class="pill">PHONE · ${esc(d.phone)}</span>`,
+      d.call_guard === "busy" && `<span class="pill warn">BUSY MODE</span>`,
+      d.study.due && `<span class="pill warn">${d.study.due} CARDS DUE</span>`,
+      d.agents && `<span class="pill">${d.agents} AGENT${d.agents > 1 ? "S" : ""} RUNNING</span>`,
+      d.sentinel?.on && d.sentinel.mode === "sentry" && `<span class="pill warn">SENTRY ARMED</span>`,
+      d.sentinel?.on && d.sentinel.mode === "presence" && `<span class="pill">PRESENCE LOCK</span>`,
+      d.sentinel?.on && d.sentinel.mode === "guardian" && `<span class="pill${d.sentinel.away ? " warn" : ""}">GUARDIAN${d.sentinel.away ? " ARMED" : ""}</span>`,
+      d.money?.budget && `<span class="pill${d.money.month >= d.money.budget * 0.8 ? " warn" : ""}">BUDGET ${Math.round(d.money.month / d.money.budget * 100)}%</span>`,
+      d.operator && ["running", "waiting"].includes(d.operator.status) && `<span class="pill warn">OPERATOR · STEP ${d.operator.step}${d.operator.status === "waiting" ? " · NEEDS OK" : ""}</span>`,
+  d.operator?.teaching && `<span class="pill warn">WATCHING · ${esc(d.operator.teaching.toUpperCase())}</span>`,
+  d.gesture?.on && `<span class="pill">HAND · ${esc((d.gesture.pose || "searching").toUpperCase())}</span>`].filter(Boolean).join("");
+    $("hand").setAttribute("aria-pressed", d.gesture?.on ? "true" : "false");
+    $("hand").textContent = d.gesture?.on ? "Hand control: ON" : "Hand control";
+    const news = (d.news || []).map((n) => `<span>${esc(n)}</span>`).join("");
+    if (news && news !== lastNews) { $("news").innerHTML = news; lastNews = news; }
+    focusPhase = d.focus.phase; focusLeft = d.focus.left;
+    $("state").textContent = thinking ? "PROCESSING" : focusPhase === "focus" ? "FOCUS MODE" : focusPhase === "break" ? "BREAK" : "ONLINE";
+    $("sub").textContent = focusPhase !== "idle" ? `${d.focus.label || "Deep work"} · round ${d.focus.round}/${d.focus.rounds}`
+      : s.cpu > 85 ? "High CPU load" : "All systems nominal";
+  } catch { $("state").textContent = "OFFLINE"; $("sub").textContent = "Can't reach JARVIS"; }
+}
+setInterval(() => {
+  const f = $("focus");
+  if (focusPhase === "idle") { f.hidden = true; return; }
+  focusLeft = Math.max(0, focusLeft - 1); f.hidden = false;
+  f.textContent = `${String(Math.floor(focusLeft / 60)).padStart(2, "0")}:${String(focusLeft % 60).padStart(2, "0")}`;
+}, 1000);
+poll(); setInterval(poll, 3000);
+
+$("hand").onclick = async () => {
+  const on = $("hand").getAttribute("aria-pressed") !== "true";
+  $("hand").textContent = on ? "Starting camera…" : "Stopping…";
+  await fetch("/api/gesture", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on }) });
+};
+document.querySelector("[data-focus]").onclick = () =>
+  fetch("/api/focus", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(focusPhase === "idle" ? { minutes: 25, break: 5, rounds: 1, label: "Deep work" } : { action: "stop" }) }).then(poll);
+$("study").onclick = () => location.href = "/study";
+$("fs").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+</script>
+</body>
+</html>

@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JARVIS Scribe</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='11' y='4' width='10' height='16' rx='5' fill='none' stroke='%2300e5ff' stroke-width='3'/><path d='M7 15a9 9 0 0 0 18 0M16 24v4' fill='none' stroke='%2300e5ff' stroke-width='3'/></svg>">
+<style>
+  :root { --bg: #050b12; --panel: #0b1621; --line: #16314a; --text: #dcefff; --dim: #7f9bb3; --c: #00d8f0; --ok: #3ddc97;
+    --warn: #f5b942; --bad: #ff5d73; }
+  :root[data-theme="light"] { --bg: #f3f7fb; --panel: #fff; --line: #d3e0ec; --text: #0e2233; --dim: #557086; --c: #007f99; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 14px 24px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 18px; letter-spacing: .2em; color: var(--c); font-weight: 600; }
+  header nav { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+  a, button, select { font: inherit; }
+  .btn { background: transparent; color: var(--text); border: 1px solid var(--line); padding: 7px 14px; border-radius: 8px; cursor: pointer; text-decoration: none; font-size: 13px; }
+  .btn:hover { border-color: var(--c); }
+  .btn.primary { background: var(--c); color: #001018; border-color: var(--c); font-weight: 600; }
+  .btn.stop { border-color: var(--bad); color: var(--bad); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn:focus-visible, textarea:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+  main { display: grid; grid-template-columns: 300px 1fr; gap: 20px; padding: 20px 24px; max-width: 1320px; margin: 0 auto; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 13px; letter-spacing: .15em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+  .side { display: flex; flex-direction: column; gap: 16px; }
+  .sess { padding: 9px 10px; border-radius: 8px; cursor: pointer; border: 1px solid transparent; display: flex; gap: 8px; align-items: center; }
+  .sess:hover, .sess.sel { border-color: var(--line); background: rgba(0,216,240,.05); }
+  .sess .n { flex: 1; min-width: 0; }
+  .sess b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 14px; }
+  .sess small { color: var(--dim); font-size: 12px; }
+  .x { background: none; border: 0; color: var(--dim); cursor: pointer; font-size: 16px; padding: 2px 6px; }
+  .x:hover { color: var(--bad); }
+  textarea, input, select { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 13.5px; }
+  textarea { min-height: 90px; resize: vertical; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .controls { display: grid; grid-template-columns: 1fr 160px; gap: 10px; }
+  .rec { display: flex; align-items: center; gap: 14px; margin-top: 12px; flex-wrap: wrap; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--dim); }
+  .live .dot { background: var(--bad); box-shadow: 0 0 0 0 rgba(255,93,115,.6); animation: pulse 1.4s infinite; }
+  @keyframes pulse { 70% { box-shadow: 0 0 0 10px rgba(255,93,115,0); } 100% { box-shadow: 0 0 0 0 rgba(255,93,115,0); } }
+  .clock { font-size: 26px; font-weight: 200; font-variant-numeric: tabular-nums; min-width: 92px; }
+  .meter { flex: 1; min-width: 120px; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .meter i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--c), var(--ok)); transition: width .08s; }
+  .status { font-size: 12.5px; color: var(--dim); }
+  .transcript { height: 46vh; min-height: 260px; overflow-y: auto; padding: 4px 4px 4px 0; margin-top: 12px; font-size: 16px; }
+  .seg { display: grid; grid-template-columns: 54px 1fr; gap: 8px; padding: 3px 0; }
+  .seg time { color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; padding-top: 3px; }
+  .seg.mark { background: rgba(245,185,66,.08); border-left: 2px solid var(--warn); padding-left: 6px; }
+  .interim { color: var(--dim); font-style: italic; }
+  .empty { text-align: center; color: var(--dim); padding: 40px 10px; }
+  .empty b { display: block; font-size: 19px; color: var(--text); margin-bottom: 4px; }
+  .result h3 { margin: 18px 0 6px; font-size: 13px; letter-spacing: .15em; text-transform: uppercase; color: var(--c); }
+  .result .title { font-size: 22px; margin: 0 0 6px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+  .chip { border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; font-size: 12.5px; color: var(--dim); }
+  .chip.ok { border-color: var(--ok); color: var(--ok); }
+  .notes { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 6px; }
+  .notes h1, .notes h2, .notes h3, .notes h4 { font-size: 16px; color: var(--text); letter-spacing: 0; text-transform: none; margin: 14px 0 4px; }
+  .notes code { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 13px; }
+  .notes ul { margin: 4px 0; padding-left: 22px; }
+  .notes table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 14px; display: block; overflow-x: auto; }
+  .notes th, .notes td { border: 1px solid var(--line); padding: 5px 8px; text-align: left; vertical-align: top; }
+  .notes th { color: var(--c); font-weight: 600; }
+  .spin { display: inline-block; width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: var(--c); border-radius: 50%; animation: r 1s linear infinite; vertical-align: -3px; }
+  @keyframes r { to { transform: rotate(360deg); } }
+  .hint { font-size: 12.5px; color: var(--dim); }
+  label.ck { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--dim); }
+  label.ck input { width: auto; }
+  main > *, .side > * { min-width: 0; }
+  @media (max-width: 860px) {
+    main { grid-template-columns: 1fr; padding: 16px; } header { padding: 12px 16px; } header .hint { display: none; }
+    header nav { margin-left: 0; } .controls { grid-template-columns: 1fr; } main > .side:last-child { order: -1; }
+  }
+  @media (prefers-reduced-motion: reduce) { .live .dot, .spin { animation: none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>SCRIBE</h1>
+  <span class="hint">Live lecture &amp; meeting notes → second brain, flashcards, tasks</span>
+  <nav>
+    <a class="btn" href="/study">Study</a>
+    <a class="btn" href="/hud">HUD</a>
+    <a class="btn" href="/">Command center</a>
+  </nav>
+</header>
+<main>
+  <div class="side">
+    <section class="card">
+      <h2>Sessions</h2>
+      <div id="list"><div class="hint">No sessions yet.</div></div>
+    </section>
+    <section class="card">
+      <h2>Paste a transcript</h2>
+      <p class="hint" style="margin-top:0">YouTube captions, a Meet/Teams transcript, or your own rough notes.</p>
+      <input id="pTopic" placeholder="Topic (optional)" aria-label="Transcript topic">
+      <textarea id="pText" style="margin-top:8px" placeholder="Paste text here…" aria-label="Transcript text"></textarea>
+      <div class="row" style="margin-top:8px"><button class="btn primary" id="pGo">Make notes</button><span class="status" id="pMsg"></span></div>
+    </section>
+  </div>
+
+  <div class="side">
+    <section class="card" id="recCard">
+      <div class="controls">
+        <input id="topic" placeholder="What's this? e.g. Operating Systems – Deadlocks" aria-label="Topic">
+        <select id="lang" aria-label="Language">
+          <option value="en-IN">English (India)</option>
+          <option value="en-US">English (US)</option>
+          <option value="en-GB">English (UK)</option>
+          <option value="hi-IN">Hindi</option>
+          <option value="te-IN">Telugu</option>
+          <option value="ta-IN">Tamil</option>
+        </select>
+      </div>
+      <div class="rec" id="rec">
+        <span class="dot" aria-hidden="true"></span>
+        <span class="clock" id="clock">00:00</span>
+        <button class="btn primary" id="start">Start listening</button>
+        <button class="btn" id="mark" disabled title="Shortcut: M">★ Mark important</button>
+        <button class="btn stop" id="stop" disabled>Stop &amp; make notes</button>
+        <div class="meter" aria-hidden="true"><i id="lvl"></i></div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <label class="ck"><input type="checkbox" id="optCards" checked> Make flashcards</label>
+        <label class="ck"><input type="checkbox" id="optTasks" checked> Add homework as tasks</label>
+        <span class="status" id="status" role="status" aria-live="polite">Put the laptop near the speaker. For online classes, play the audio out loud (not headphones).</span>
+      </div>
+      <div class="transcript" id="tx" aria-live="off">
+        <div class="empty"><b>Ready when you are</b>Press Start, or say "Hey JARVIS, take notes for this class".</div>
+      </div>
+      <textarea id="typed" placeholder="Your own notes while listening (optional) — included when JARVIS writes the notes" aria-label="Your notes"></textarea>
+    </section>
+    <section class="card result" id="result" hidden></section>
+  </div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const api = async (method, url, body) => {
+  const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.detail || r.statusText);
+  return j;
+};
+const params = new URLSearchParams(location.search);
+if (params.get("topic")) $("topic").value = params.get("topic");
+
+let sid = null, recognizer = null, recording = false, t0 = 0, clockT = null, pending = [], marks = [], interimEl = null;
+let wakeLock = null, audioStop = null, viewing = null;
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const stamp = () => { const s = Math.floor((Date.now() - t0) / 1000); return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; };
+
+function addSeg(t, text, mark) {
+  const tx = $("tx");
+  tx.querySelector(".empty")?.remove();
+  const d = document.createElement("div");
+  d.className = "seg" + (mark ? " mark" : "");
+  d.innerHTML = `<time>${esc(t)}</time><div>${esc(text)}</div>`;
+  tx.insertBefore(d, interimEl);
+  const near = tx.scrollHeight - tx.scrollTop - tx.clientHeight < 120;
+  if (near) tx.scrollTop = tx.scrollHeight;
+}
+function setInterim(text) {
+  if (!interimEl) { interimEl = document.createElement("div"); interimEl.className = "seg interim"; $("tx").appendChild(interimEl); }
+  interimEl.innerHTML = text ? `<time>${stamp()}</time><div>${esc(text)}</div>` : "";
+  const tx = $("tx"); if (tx.scrollHeight - tx.scrollTop - tx.clientHeight < 160) tx.scrollTop = tx.scrollHeight;
+}
+
+async function flush() {
+  if (!sid || (!pending.length && !marks.length)) return;
+  const segments = pending.splice(0), m = marks.splice(0);
+  try { await api("POST", `/api/scribe/${sid}/append`, { segments, marks: m, typed: $("typed").value, topic: $("topic").value }); }
+  catch { pending.unshift(...segments); marks.unshift(...m); }
+}
+setInterval(flush, 5000);
+
+function makeRecognizer() {
+  const r = new SR();
+  r.continuous = true; r.interimResults = true; r.lang = $("lang").value;
+  r.onresult = (e) => {
+    let interim = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const txt = e.results[i][0].transcript.trim();
+      if (e.results[i].isFinal) { if (txt) { const t = stamp(); pending.push({ t, text: txt }); addSeg(t, txt); } }
+      else interim += txt + " ";
+    }
+    setInterim(interim.trim());
+  };
+  r.onerror = (e) => {
+    if (e.error === "not-allowed" || e.error === "service-not-allowed") { $("status").textContent = "Microphone blocked. Allow the mic for localhost in the address bar, then press Start."; stopRec(false); }
+    else if (e.error === "network") $("status").textContent = "Speech service unreachable (needs internet). Retrying…";
+  };
+  r.onend = () => { if (recording) setTimeout(() => { try { r.start(); } catch {} }, 250); };  // browsers stop after silence; keep going
+  return r;
+}
+
+async function meter() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const ctx = new AudioContext(), an = ctx.createAnalyser(); an.fftSize = 512;
+    ctx.createMediaStreamSource(stream).connect(an);
+    const buf = new Uint8Array(an.fftSize); let on = true;
+    (function tick() { if (!on) return; an.getByteTimeDomainData(buf); let p = 0; for (const v of buf) p = Math.max(p, Math.abs(v - 128));
+      $("lvl").style.width = Math.min(100, p / 1.1) + "%"; requestAnimationFrame(tick); })();
+    return () => { on = false; stream.getTracks().forEach((t) => t.stop()); ctx.close(); $("lvl").style.width = "0"; };
+  } catch { return () => {}; }
+}
+
+async function startRec() {
+  if (!SR) { $("status").textContent = "This browser has no speech recognition. Open Scribe in Edge or Chrome."; return; }
+  try { const s = await api("POST", "/api/scribe/start", { topic: $("topic").value, lang: $("lang").value }); sid = s.id; }
+  catch (e) { $("status").textContent = "Couldn't start: " + e.message; return; }
+  $("tx").innerHTML = ""; interimEl = null; pending = []; marks = [];
+  $("result").hidden = true; viewing = sid;
+  recognizer = makeRecognizer();
+  recording = true; t0 = Date.now();
+  try { recognizer.start(); } catch {}
+  audioStop = await meter();
+  try { wakeLock = await navigator.wakeLock?.request("screen"); } catch {}
+  $("rec").classList.add("live");
+  $("start").disabled = true; $("mark").disabled = false; $("stop").disabled = false; $("lang").disabled = true;
+  $("status").textContent = "Listening… keep this tab open. Press M to mark an important moment.";
+  clockT = setInterval(() => ($("clock").textContent = stamp()), 500);
+  loadList();
+}
+
+async function stopRec(summarise = true) {
+  recording = false;
+  try { recognizer?.stop(); } catch {}
+  clearInterval(clockT); audioStop?.(); audioStop = null;
+  try { await wakeLock?.release(); } catch {}
+  $("rec").classList.remove("live");
+  $("start").disabled = false; $("mark").disabled = true; $("stop").disabled = true; $("lang").disabled = false;
+  setInterim("");
+  await flush();
+  if (summarise && sid) await finish(sid);
+}
+
+async function finish(id) {
+  const box = $("result");
+  box.hidden = false;
+  box.innerHTML = `<span class="spin"></span> JARVIS is writing your notes, flashcards and tasks… (about 20–60 seconds)`;
+  $("status").textContent = "Writing notes…";
+  try {
+    const { result } = await api("POST", `/api/scribe/${id}/finish`, { cards: $("optCards").checked, tasks: $("optTasks").checked });
+    renderResult(result);
+    $("status").textContent = "Done. Notes saved to your second brain.";
+  } catch (e) {
+    box.innerHTML = `<p>Couldn't make notes: ${esc(e.message)}</p><button class="btn" onclick="finish('${id}')">Try again</button>`;
+    $("status").textContent = "";
+  }
+  loadList();
+}
+
+function md(src) {
+  const lines = esc(src).split("\n"); let out = "", inList = false;
+  const inline = (s) => s.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>").replace(/(^|\W)\*(.+?)\*(?=\W|$)/g, "$1<i>$2</i>");
+  let inTable = false;
+  for (const l of lines) {
+    if (/^\s*\|.*\|\s*$/.test(l)) {
+      if (/^\s*\|[\s:|-]+\|\s*$/.test(l)) continue;  // header separator row
+      const cells = l.trim().slice(1, -1).split("|").map((c) => inline(c.trim()));
+      if (!inTable) { out += `<table><tr>${cells.map((c) => `<th>${c}</th>`).join("")}</tr>`; inTable = true; }
+      else out += `<tr>${cells.map((c) => `<td>${c}</td>`).join("")}</tr>`;
+      continue;
+    }
+    if (inTable) { out += "</table>"; inTable = false; }
+    const h = l.match(/^(#{1,4})\s+(.*)/), li = l.match(/^\s*[-*]\s+(.*)/) || l.match(/^\s*\d+\.\s+(.*)/);
+    if (li) { if (!inList) { out += "<ul>"; inList = true; } out += `<li>${inline(li[1])}</li>`; continue; }
+    if (inList) { out += "</ul>"; inList = false; }
+    if (h) out += `<h${h[1].length + 1}>${inline(h[2])}</h${h[1].length + 1}>`;
+    else if (l.trim()) out += `<p>${inline(l)}</p>`;
+  }
+  return out + (inList ? "</ul>" : "") + (inTable ? "</table>" : "");
+}
+
+function renderResult(r) {
+  const box = $("result"); box.hidden = false;
+  const tasks = r.action_items || [], cards = r.flashcards || [];
+  box.innerHTML = `
+    <h2 class="title">${esc(r.title)}</h2>
+    <div class="chips">
+      ${r.note ? `<span class="chip ok">✓ Saved to second brain</span>` : ""}
+      ${r.cards_added ? `<a class="chip ok" href="/study">✓ ${r.cards_added} flashcards in “${esc(r.deck)}” → review</a>` : cards.length ? `<span class="chip">${cards.length} flashcards</span>` : ""}
+      ${(r.tasks || []).length ? `<span class="chip ok">✓ ${r.tasks.length} task${r.tasks.length > 1 ? "s" : ""} added</span>` : ""}
+    </div>
+    <p>${esc(r.summary)}</p>
+    ${(r.key_points || []).length ? `<h3>Key points</h3><ul>${r.key_points.map((k) => `<li>${esc(k)}</li>`).join("")}</ul>` : ""}
+    ${tasks.length ? `<h3>Homework &amp; actions</h3><ul>${tasks.map((a) => `<li>${esc(a.title)}${a.due ? ` <span class="hint">(due ${esc(a.due)})</span>` : ""}</li>`).join("")}</ul>` : ""}
+    ${(r.questions || []).length ? `<h3>Worth asking</h3><ul>${r.questions.map((q) => `<li>${esc(q)}</li>`).join("")}</ul>` : ""}
+    <h3>Notes</h3><div class="notes">${md(r.notes_markdown || "")}</div>
+    ${cards.length ? `<h3>Flashcards</h3><ul>${cards.slice(0, 30).map((c) => `<li><b>${esc(c.q)}</b> — ${esc(c.a)}</li>`).join("")}</ul>` : ""}`;
+}
+
+async function view(id) {
+  if (recording) return;
+  viewing = id;
+  const s = await api("GET", `/api/scribe/${id}`);
+  $("topic").value = s.topic || ""; $("typed").value = s.typed || "";
+  $("tx").innerHTML = ""; interimEl = null;
+  const ms = new Set(s.marks || []);
+  s.segments.forEach((x) => addSeg(x.t, x.text, ms.has(x.t)));
+  if (!s.segments.length) $("tx").innerHTML = `<div class="empty"><b>No transcript</b></div>`;
+  if (s.result) renderResult(s.result);
+  else { $("result").hidden = false; $("result").innerHTML = `<p>Not summarised yet.</p><button class="btn primary" onclick="finish('${id}')">Make notes now</button>`; }
+  sid = id;
+  document.querySelectorAll(".sess").forEach((e) => e.classList.toggle("sel", e.dataset.id === id));
+}
+
+async function loadList() {
+  const { sessions } = await api("GET", "/api/scribe");
+  $("list").innerHTML = sessions.length ? sessions.map((s) => `
+    <div class="sess${s.id === viewing ? " sel" : ""}" data-id="${s.id}" tabindex="0" role="button">
+      <div class="n"><b>${esc(s.topic)}</b><small>${esc(s.started.replace("T", " "))} · ${s.words} words${s.status === "live" ? " · live" : ""}${s.cards ? ` · ${s.cards} cards` : ""}</small></div>
+      <button class="x" data-del="${s.id}" aria-label="Delete session">×</button>
+    </div>`).join("") : `<div class="hint">No sessions yet.</div>`;
+}
+$("list").addEventListener("click", async (e) => {
+  const del = e.target.closest("[data-del]");
+  if (del) { e.stopPropagation(); if (confirm("Delete this session's transcript? (Notes already saved to your second brain stay.)")) { await api("DELETE", `/api/scribe/${del.dataset.del}`); loadList(); } return; }
+  const s = e.target.closest(".sess"); if (s) view(s.dataset.id);
+});
+$("list").addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.closest(".sess")?.click(); });
+
+$("start").onclick = startRec;
+$("stop").onclick = () => stopRec(true);
+$("mark").onclick = () => { const t = stamp(); marks.push(t); addSeg(t, "★ Marked as important", true); };
+document.addEventListener("keydown", (e) => {
+  if (e.key.toLowerCase() === "m" && recording && !["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) $("mark").click();
+});
+window.addEventListener("beforeunload", (e) => { if (recording) { flush(); e.preventDefault(); e.returnValue = ""; } });
+
+$("pGo").onclick = async () => {
+  const text = $("pText").value.trim();
+  if (text.split(/\s+/).length < 15) { $("pMsg").textContent = "Paste a bit more text first."; return; }
+  $("pGo").disabled = true; $("pMsg").innerHTML = `<span class="spin"></span> Writing notes…`;
+  try {
+    const { id, result } = await api("POST", "/api/scribe/import", { text, topic: $("pTopic").value, cards: $("optCards").checked, tasks: $("optTasks").checked });
+    viewing = id; renderResult(result); $("pText").value = ""; $("pMsg").textContent = "Done.";
+    $("result").scrollIntoView({ behavior: "smooth" });
+  } catch (e) { $("pMsg").textContent = e.message; }
+  $("pGo").disabled = false; loadList();
+};
+
+loadList();
+if (params.get("autostart") === "1") startRec().catch(() => ($("status").textContent = "Press Start to begin."));
+</script>
+</body>
+</html>

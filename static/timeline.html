@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JARVIS Timeline</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M4 16h24M9 10v12M16 6v20M23 12v8' stroke='%2300e5ff' stroke-width='3' fill='none'/></svg>">
+<style>
+  :root { --bg: #050b12; --panel: #0b1621; --line: #16314a; --text: #dcefff; --dim: #7f9bb3; --c: #00d8f0; --ok: #3ddc97; --warn: #f5b942; --bad: #ff5d73; --vio: #a99bff; }
+  :root[data-theme="light"] { --bg: #f3f7fb; --panel: #fff; --line: #d3e0ec; --text: #0e2233; --dim: #557086; --c: #007f99; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+  header { display: flex; align-items: center; gap: 14px; padding: 14px 24px; border-bottom: 1px solid var(--line); flex-wrap: wrap; position: sticky; top: 0; background: var(--bg); z-index: 5; }
+  header h1 { margin: 0; font-size: 18px; letter-spacing: .2em; color: var(--c); font-weight: 600; }
+  header nav { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+  a, button, input { font: inherit; }
+  .btn { background: transparent; color: var(--text); border: 1px solid var(--line); padding: 6px 13px; border-radius: 8px; cursor: pointer; text-decoration: none; font-size: 13px; }
+  .btn:hover { border-color: var(--c); } .btn.primary { background: var(--c); color: #001018; border-color: var(--c); font-weight: 600; }
+  :focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+  input { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font-size: 14px; min-width: 0; }
+  main { padding: 18px 24px 60px; max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; align-items: start; }
+  .tools { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tools input { flex: 1; }
+  .legend { font-size: 12px; color: var(--dim); margin-bottom: 8px; }
+  .day { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); cursor: pointer; background: none; border-left: 0; border-right: 0; border-top: 0; color: inherit; text-align: left; width: 100%; }
+  .day:hover .date b, .day.sel .date b { color: var(--c); }
+  .date b { display: block; font-size: 15px; } .date small { color: var(--dim); font-size: 12px; }
+  .strip { display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; height: 14px; margin: 3px 0 6px; }
+  .strip i { border-radius: 2px; background: var(--line); }
+  .hours { display: grid; grid-template-columns: repeat(24, 1fr); font-size: 9.5px; color: var(--dim); }
+  .chips { display: flex; gap: 5px; flex-wrap: wrap; }
+  .chip { font-size: 11.5px; border: 1px solid var(--line); border-radius: 99px; padding: 0 8px; color: var(--dim); white-space: nowrap; }
+  .chip b { color: var(--text); font-weight: 600; }
+  .chip.money { border-color: var(--warn); } .chip.chat { border-color: var(--vio); } .chip.focus { border-color: var(--ok); }
+  .empty { color: var(--dim); font-size: 12.5px; }
+  aside { position: sticky; top: 76px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; max-height: calc(100vh - 96px); overflow: auto; }
+  aside h2 { margin: 0 0 4px; font-size: 18px; }
+  aside h3 { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); margin: 14px 0 4px; font-weight: 600; }
+  aside ul { margin: 0; padding-left: 18px; font-size: 13px; }
+  .journal { white-space: pre-wrap; font-size: 13.5px; }
+  .bar { display: flex; align-items: center; gap: 8px; font-size: 12.5px; margin: 2px 0; }
+  .bar span:first-child { width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar i { height: 8px; background: var(--c); border-radius: 4px; display: block; }
+  .ask { display: flex; gap: 8px; margin-top: 14px; } .ask input { flex: 1; }
+  .answer { white-space: pre-wrap; font-size: 13.5px; margin-top: 8px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } aside { position: static; max-height: none; } }
+  @media (max-width: 560px) { header, main { padding-left: 16px; padding-right: 16px; } .day { grid-template-columns: 70px minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<header><h1>TIMELINE</h1><span style="font-size:12.5px;color:var(--dim)">Total recall of your days</span>
+  <nav><a class="btn" href="/">Command Center</a><a class="btn" href="/lab">Lab</a><a class="btn" href="/brain">Brain</a></nav></header>
+<main>
+  <section>
+    <div class="tools"><input id="q" placeholder="Filter: an app, a topic, a shop, a note…"><input id="jump" type="date"><button class="btn" id="go">Jump</button></div>
+    <div class="legend">Strip = minutes active each hour (darker → busier). Usage tracking began when Lab was installed; older days show chats, notes, money and journals.</div>
+    <div id="days"><p class="empty">Loading…</p></div>
+    <p style="text-align:center"><button class="btn" id="more">Load 30 more days</button></p>
+  </section>
+  <aside id="detail"><h2>Pick a day</h2><p class="empty">Click any day to see everything about it.</p>
+    <div class="ask"><input id="askq" placeholder="Ask JARVIS: what was I doing on 3 Oct?"><button class="btn primary" id="askb">Ask</button></div><div class="answer" id="answer"></div></aside>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+try { const t = localStorage.getItem("jarvis-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+let days = [], sel = null;
+const fmt = (d) => new Date(d + "T12:00").toLocaleDateString(undefined, {weekday: "short", day: "numeric", month: "short"});
+const hm = (m) => m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
+
+function text(d) { return [d.date, ...d.apps.map((a) => a[0]), ...d.topics, ...d.notes, ...d.txns, ...d.tasks_done, ...d.lectures, ...d.operator, ...d.habits].join(" ").toLowerCase(); }
+
+function render() {
+  const q = $("q").value.trim().toLowerCase();
+  const list = days.filter((d) => !q || text(d).includes(q));
+  $("days").innerHTML = list.map((d) => {
+    const max = Math.max(1, ...d.hours);
+    const chips = [
+      d.screen_min && `<span class="chip"><b>${hm(d.screen_min)}</b> screen${d.start ? ` · ${d.start}–${d.end}` : ""}</span>`,
+      ...d.apps.slice(0, 4).map((a) => `<span class="chip">${esc(a[0])} <b>${hm(a[1])}</b></span>`),
+      d.chats && `<span class="chip chat"><b>${d.chats}</b> chats</span>`,
+      d.spent && `<span class="chip money">₹<b>${d.spent}</b></span>`,
+      d.focus && `<span class="chip focus"><b>${d.focus}m</b> focus</span>`,
+      d.tasks_done.length && `<span class="chip"><b>${d.tasks_done.length}</b> done</span>`,
+      d.notes.length && `<span class="chip"><b>${d.notes.length}</b> notes</span>`,
+      d.lectures.length && `<span class="chip">🎓 ${esc(d.lectures[0])}</span>`,
+      d.habits.length && `<span class="chip focus">✓ ${esc(d.habits.join(", "))}</span>`,
+      d.journal && `<span class="chip">📓 journal</span>`].filter(Boolean);
+    return `<button class="day ${sel === d.date ? "sel" : ""}" data-d="${d.date}"><div class="date"><b>${fmt(d.date)}</b><small>${d.date.slice(0, 4)}</small></div>
+      <div><div class="strip" title="activity by hour">${d.hours.map((m, h) => `<i title="${h}:00 · ${m} min" style="${m ? `background:color-mix(in srgb, var(--c) ${20 + 80 * m / max}%, var(--line))` : ""}"></i>`).join("")}</div>
+      <div class="chips">${chips.join("") || `<span class="empty">Nothing recorded</span>`}</div></div></button>`;
+  }).join("") || `<p class="empty">No days match.</p>`;
+}
+
+async function load(end, n = 30) {
+  const r = await (await fetch(`/api/timeline?days=${n}${end ? "&end=" + end : ""}`)).json();
+  days = end ? days.concat(r.days) : r.days;
+  render();
+}
+async function open(day) {
+  sel = day; render();
+  const d = await (await fetch("/api/timeline/" + day)).json();
+  const max = Math.max(1, ...d.apps.map((a) => a[1]));
+  $("detail").innerHTML = `<h2>${new Date(day + "T12:00").toLocaleDateString(undefined, {weekday: "long", day: "numeric", month: "long", year: "numeric"})}</h2>
+    <div class="empty">${d.screen_min ? `${hm(d.screen_min)} on screen, ${d.start}–${d.end}` : "No screen data"}${d.spent ? ` · spent ₹${d.spent}` : ""}${d.focus ? ` · ${d.focus} min focus` : ""}</div>
+    ${d.apps.length ? `<h3>Apps</h3>` + d.apps.map((a) => `<div class="bar"><span>${esc(a[0])}</span><i style="width:${Math.round(160 * a[1] / max)}px"></i>${hm(a[1])}</div>`).join("") : ""}
+    ${d.journal_text ? `<h3>Journal</h3><div class="journal">${esc(d.journal_text.replace(/^#.*\n/, ""))}</div>` : ""}
+    ${[["Asked JARVIS", d.topics], ["Notes", d.notes], ["Finished", d.tasks_done], ["Spent on", d.txns], ["Lectures", d.lectures], ["Operator", d.operator], ["Windows", (d.titles || []).slice(0, 15)]]
+      .filter(([, v]) => v && v.length).map(([k, v]) => `<h3>${k}</h3><ul>${v.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`).join("")}
+    <div class="ask"><input id="askq" placeholder="Ask about this day…"><button class="btn primary" id="askb">Ask</button></div><div class="answer" id="answer"></div>`;
+  bindAsk(day);
+}
+function bindAsk(day) {
+  $("askb").onclick = async () => {
+    const q = $("askq").value.trim(); if (!q) return;
+    $("answer").textContent = "Thinking…";
+    try {
+      const r = await fetch("/api/satellite/ask", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({text: (day ? `About ${day}: ` : "") + q + " (use recall_day)", room: "timeline"})});
+      const j = await r.json(); $("answer").textContent = j.reply || j.detail;
+    } catch (e) { $("answer").textContent = e.message; }
+  };
+  $("askq").onkeydown = (e) => { if (e.key === "Enter") $("askb").click(); };
+}
+$("days").onclick = (e) => { const b = e.target.closest(".day"); if (b) open(b.dataset.d); };
+$("q").oninput = render;
+$("go").onclick = () => { const v = $("jump").value; if (v) open(v); };
+$("more").onclick = () => { const last = days[days.length - 1]; if (!last) return; const d = new Date(last.date + "T12:00"); d.setDate(d.getDate() - 1); load(d.toISOString().slice(0, 10)); };
+bindAsk("");
+load();
+</script>
+</body>
+</html>

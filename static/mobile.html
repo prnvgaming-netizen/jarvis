@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#03090f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/m/manifest.json">
+<link rel="icon" href="/m/icon.svg">
+<title>JARVIS</title>
+<style>
+  :root { --bg: #03090f; --panel: #0a1520; --panel2: #0e1c2a; --line: #17324a; --text: #dcefff; --dim: #7f9bb3; --c: #00d2ff; --ok: #3ddc97; --vio: #a99bff; --bad: #ff5d73; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 "Segoe UI", Roboto, system-ui, sans-serif; }
+  body { padding: env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 76px); min-height: 100vh; }
+  button, input { font: inherit; color: inherit; }
+  header { display: flex; align-items: center; gap: 12px; padding: 14px 16px 6px; }
+  .mini { width: 42px; height: 42px; position: relative; flex: none; }
+  .mini i { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--c); opacity: .85; }
+  .mini i:nth-child(2) { inset: 6px; border-style: dashed; animation: spin 6s linear infinite; }
+  .mini i:nth-child(3) { inset: 13px; border: 0; background: radial-gradient(circle, #e9fbff, var(--c) 60%, transparent 72%); box-shadow: 0 0 14px var(--c); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  header b { display: block; letter-spacing: .28em; font-size: 15px; color: var(--c); }
+  header small { color: var(--dim); font-size: 12px; display: block; max-width: 70vw; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .conn { margin-left: auto; width: 9px; height: 9px; border-radius: 50%; background: var(--bad); flex: none; }
+  .conn.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  main { padding: 6px 14px 0; }
+  .view { display: none; } .view.on { display: block; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin-bottom: 12px; }
+  .card h3 { margin: 0 0 10px; font-size: 11.5px; letter-spacing: .16em; color: var(--dim); font-weight: 600; text-transform: uppercase; }
+  /* talk */
+  #log { display: flex; flex-direction: column; gap: 8px; min-height: 30vh; }
+  .msg { max-width: 86%; padding: 9px 12px; border-radius: 14px; white-space: pre-wrap; word-wrap: break-word; }
+  .you { align-self: flex-end; background: #12324a; border-bottom-right-radius: 4px; }
+  .jar { align-self: flex-start; background: var(--panel2); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+  .sys { align-self: center; color: var(--dim); font-size: 12.5px; }
+  .ask { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 62px); padding: 8px 12px; display: flex; gap: 8px; align-items: center; background: linear-gradient(transparent, var(--bg) 30%); }
+  .ask input { flex: 1; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 11px 16px; outline: none; }
+  .ask input:focus { border-color: var(--c); }
+  .mic { width: 52px; height: 52px; border-radius: 50%; border: 0; background: var(--c); color: #001018; font-size: 22px; flex: none; box-shadow: 0 0 18px #00d2ff66; }
+  .mic.live { background: var(--ok); box-shadow: 0 0 0 0 #3ddc97aa; animation: pulse 1.2s infinite; }
+  @keyframes pulse { 70% { box-shadow: 0 0 0 16px #3ddc9700; } }
+  .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+  .chips button { flex: none; background: var(--panel2); border: 1px solid var(--line); border-radius: 18px; padding: 7px 13px; font-size: 13.5px; }
+  /* remote */
+  .grid { display: grid; gap: 10px; }
+  .g3 { grid-template-columns: repeat(3, 1fr); } .g4 { grid-template-columns: repeat(4, 1fr); }
+  .key { background: var(--panel2); border: 1px solid var(--line); border-radius: 14px; padding: 13px 4px; text-align: center; font-size: 13.5px; min-height: 50px; }
+  .key:active { background: #123048; border-color: var(--c); transform: scale(.97); }
+  .key.p { color: var(--bad); } .key.c { color: var(--c); }
+  .pad { display: grid; grid-template-columns: repeat(3, 64px); grid-template-rows: repeat(3, 64px); gap: 8px; justify-content: center; margin: 6px 0 10px; }
+  .pad .key { display: grid; place-items: center; font-size: 20px; padding: 0; min-height: 0; border-radius: 18px; }
+  .pad .ok { background: #0f2a3e; border-color: var(--c); font-size: 14px; font-weight: 600; color: var(--c); border-radius: 50%; }
+  .row { display: flex; gap: 8px; }
+  .row input { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px; outline: none; }
+  .row button { background: var(--c); color: #001018; border: 0; border-radius: 12px; padding: 0 16px; font-weight: 600; }
+  .stat { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .stat:last-child { border: 0; } .stat span { color: var(--dim); }
+  .toast { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 12px); transform: translateX(-50%); background: var(--panel2); border: 1px solid var(--c); border-radius: 12px; padding: 8px 14px; font-size: 13.5px; max-width: 90vw; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 9; }
+  .toast.on { opacity: 1; }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: #061019; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 5; }
+  nav button { flex: 1; background: none; border: 0; padding: 9px 0 10px; color: var(--dim); font-size: 11.5px; letter-spacing: .06em; }
+  nav button b { display: block; font-size: 20px; margin-bottom: 1px; font-weight: 400; }
+  nav button.on { color: var(--c); }
+  .thought { font-style: italic; color: #b9d6ea; font-size: 14px; }
+  label.sw { display: flex; justify-content: space-between; align-items: center; font-size: 14px; padding: 4px 0; }
+  @media (prefers-reduced-motion: reduce) { .mini i:nth-child(2), .mic.live { animation: none; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="mini"><i></i><i></i><i></i></div>
+  <div><b>J.A.R.V.I.S</b><small id="sub">connecting…</small></div>
+  <span class="conn" id="conn" title="Connection to JARVIS"></span>
+</header>
+
+<main>
+  <section class="view on" id="v-talk">
+    <div class="chips" id="chips">
+      <button data-ask="Brief me: today's plan, anything due, and anything I should know.">Brief me</button>
+      <button data-ask="What's on your mind?">What's on your mind?</button>
+      <button data-ask="What's coming up this week?">This week</button>
+      <button data-ask="How's my money looking this month?">Money</button>
+      <button data-ask="Play something relaxing on the TV.">Music on TV</button>
+    </div>
+    <div class="card" style="margin-top:10px"><div id="log"><div class="msg sys">Ask anything. Same JARVIS as on your PC, with all its powers.</div></div></div>
+  </section>
+
+  <section class="view" id="v-tv">
+    <div class="card">
+      <h3>Play on TV</h3>
+      <form class="row" id="ytForm"><input id="yt" placeholder="Song, video or artist…" enterkeyhint="go"><button>Play</button></form>
+    </div>
+    <div class="card">
+      <h3>TV remote</h3>
+      <div class="grid g3">
+        <button class="key p" data-tv="tv_power">⏻ Power</button>
+        <button class="key" data-key="Input">Input</button>
+        <button class="key" data-key="Mute">🔇 Mute</button>
+      </div>
+      <div class="pad">
+        <span></span><button class="key" data-key="Up">▲</button><span></span>
+        <button class="key" data-key="Left">◀</button><button class="key ok" data-key="Confirm">OK</button><button class="key" data-key="Right">▶</button>
+        <span></span><button class="key" data-key="Down">▼</button><span></span>
+      </div>
+      <div class="grid g3">
+        <button class="key" data-key="Return">↩ Back</button>
+        <button class="key" data-key="Home">⌂ Home</button>
+        <button class="key" data-key="Options">☰ Menu</button>
+        <button class="key c" data-key="VolumeDown">🔉 Vol −</button>
+        <button class="key c" data-key="Play">▶ Play</button>
+        <button class="key c" data-key="VolumeUp">🔊 Vol +</button>
+        <button class="key" data-key="Prev">⏮</button>
+        <button class="key" data-key="Pause">⏸ Pause</button>
+        <button class="key" data-key="Next">⏭</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Apps</h3>
+      <div class="grid g3">
+        <button class="key" data-open="YouTube">YouTube</button>
+        <button class="key" data-open="Netflix">Netflix</button>
+        <button class="key" data-open="Prime Video">Prime</button>
+        <button class="key" data-open="Hotstar">Hotstar</button>
+        <button class="key" data-open="Spotify">Spotify</button>
+        <button class="key" data-open="HDMI 1">HDMI 1</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="v-pc">
+    <div class="card">
+      <h3>PC</h3>
+      <div class="grid g3">
+        <button class="key c" data-pc="pc_volume" data-v="down">🔉 Vol −</button>
+        <button class="key" data-pc="pc_volume" data-v="mute">🔇 Mute</button>
+        <button class="key c" data-pc="pc_volume" data-v="up">🔊 Vol +</button>
+        <button class="key" data-pc="pc_media" data-v="previous">⏮</button>
+        <button class="key" data-pc="pc_media" data-v="play_pause">⏯ Play</button>
+        <button class="key" data-pc="pc_media" data-v="next">⏭</button>
+      </div>
+      <div class="grid" style="margin-top:10px"><button class="key p" data-pc="pc_lock">🔒 Lock the PC</button></div>
+    </div>
+    <div class="card">
+      <h3>Status</h3>
+      <div id="stats"></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-mind">
+    <div class="card">
+      <h3>JARVIS right now</h3>
+      <div class="stat"><span>Feeling</span><b id="feel">–</b></div>
+      <div class="stat"><span>Brain</span><b id="brainLbl">–</b></div>
+      <p class="thought" id="thought"></p>
+    </div>
+    <div class="card">
+      <h3>Settings</h3>
+      <label class="sw">Speak replies on this phone <input type="checkbox" id="speakOn" checked></label>
+    </div>
+  </section>
+</main>
+
+<form class="ask" id="askForm">
+  <input id="askIn" placeholder="Ask JARVIS…" autocomplete="off" enterkeyhint="send">
+  <button type="button" class="mic" id="mic" aria-label="Talk">🎙</button>
+</form>
+
+<nav>
+  <button class="on" data-view="talk"><b>◉</b>JARVIS</button>
+  <button data-view="tv"><b>📺</b>TV</button>
+  <button data-view="pc"><b>💻</b>PC</button>
+  <button data-view="mind"><b>✦</b>Mind</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const store = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch (_) { return d; } },
+                set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} } };
+let ws, turn = 0, replyEl = null, replyText = "", ttsBuf = "";
+
+function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("on"), 2600); }
+function add(cls, text) { const d = document.createElement("div"); d.className = "msg " + cls; d.textContent = text; $("log").appendChild(d); d.scrollIntoView({ block: "end", behavior: "smooth" }); return d; }
+
+// ---- the same JARVIS: one live connection, one conversation
+function connect() {
+  ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
+  ws.onopen = () => { $("conn").classList.add("on"); ws.send(JSON.stringify({ type: "hello", client: "phone" })); };
+  ws.onclose = () => { $("conn").classList.remove("on"); setTimeout(connect, 2000); };
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.type === "announce") { add("jar", m.text); say(m.text); return; }
+    if (m.type === "mirror_user") { add("you", (m.from === "phone" ? "" : "🖥 ") + m.text); replyEl = null; return; }
+    if (m.type === "mirror_delta") { if (!replyEl) { replyEl = add("jar", ""); replyText = ""; } replyText += m.text; replyEl.textContent = replyText.trim(); return; }
+    if (m.type === "mirror_done") { replyEl = null; return; }
+    if (m.id !== turn) return;
+    if (m.type === "delta") {
+      if (!replyEl) { replyEl = add("jar", ""); replyText = ""; }
+      replyText += m.text; replyEl.textContent = replyText.trim(); replyEl.scrollIntoView({ block: "end" });
+      ttsBuf += m.text; flush(false);
+    } else if (m.type === "done") { flush(true); replyEl = null; }
+    else if (m.type === "error") add("sys", "⚠ " + m.text);
+  };
+}
+
+function ask(text) {
+  text = text.trim(); if (!text) return;
+  if (!ws || ws.readyState !== 1) { toast("Not connected to JARVIS yet."); return; }
+  stopVoice(); add("you", text); replyEl = null; ttsBuf = "";
+  ws.send(JSON.stringify({ type: "ask", text, id: ++turn }));
+  showView("talk");
+}
+
+// ---- JARVIS's voice on the phone: sentence by sentence, the next one loading while this one plays
+const voiceQ = []; let playing = false, player = null;
+function flush(all) {
+  const re = /[^.!?\n]+[.!?]+["')\]]*\s+|[^\n]+\n/g; let m, last = 0;
+  while ((m = re.exec(ttsBuf))) { say(m[0]); last = re.lastIndex; }
+  ttsBuf = ttsBuf.slice(last);
+  if (all && ttsBuf.trim()) { say(ttsBuf); ttsBuf = ""; }
+}
+function say(text) {
+  if (!$("speakOn").checked || !text.trim()) return;
+  const a = new Audio(`/tts?text=${encodeURIComponent(text.replace(/[*_#`>]/g, "").trim())}`); a.preload = "auto";
+  voiceQ.push(a); if (!playing) next();
+}
+function next() { const a = voiceQ.shift(); if (!a) { playing = false; return; } playing = true; player = a; a.onended = a.onerror = next; a.play().catch(next); }
+function stopVoice() { voiceQ.length = 0; if (player) { player.pause(); player = null; } playing = false; }
+
+// ---- talking: the phone's own speech recognition
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition; let rec = null;
+$("mic").onclick = () => {
+  if (!SR) { toast("Voice needs Chrome on Android. Type instead."); return; }
+  if (rec) { rec.stop(); return; }
+  stopVoice();
+  rec = new SR(); rec.lang = "en-IN"; rec.interimResults = true; rec.continuous = false;
+  let final = "";
+  rec.onresult = (e) => { let t = ""; for (const r of e.results) { t += r[0].transcript; if (r.isFinal) final = t; } $("askIn").value = t; };
+  rec.onend = () => { $("mic").classList.remove("live"); rec = null; const t = final || $("askIn").value; $("askIn").value = ""; if (t.trim()) ask(t); };
+  rec.onerror = (e) => { if (e.error === "not-allowed") toast("Allow the microphone for this page."); };
+  $("mic").classList.add("live"); rec.start();
+};
+$("askForm").onsubmit = (e) => { e.preventDefault(); const t = $("askIn").value; $("askIn").value = ""; ask(t); };
+document.querySelectorAll("[data-ask]").forEach((b) => b.onclick = () => ask(b.dataset.ask));
+
+// ---- one-tap controls (instant, no AI round trip)
+async function control(action, value) {
+  if (navigator.vibrate) navigator.vibrate(12);
+  try {
+    const r = await fetch("/api/m/control", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, value }) });
+    const j = await r.json(); toast(r.ok ? (j.message || "Done") : (j.detail || "Couldn't do that"));
+  } catch (_) { toast("Can't reach JARVIS."); }
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-key],[data-tv],[data-pc],[data-open]"); if (!b) return;
+  if (b.dataset.key) control("tv_key", b.dataset.key);
+  else if (b.dataset.tv) control(b.dataset.tv, "");
+  else if (b.dataset.open) control("tv_open", b.dataset.open);
+  else control(b.dataset.pc, b.dataset.v || "");
+});
+$("ytForm").onsubmit = (e) => { e.preventDefault(); const q = $("yt").value.trim(); if (q) { control("tv_youtube", q); $("yt").value = ""; } };
+
+// ---- views and status
+function showView(v) {
+  document.querySelectorAll(".view").forEach((s) => s.classList.toggle("on", s.id === "v-" + v));
+  document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b.dataset.view === v));
+  store.set("view", v);
+}
+document.querySelectorAll("nav button").forEach((b) => b.onclick = () => showView(b.dataset.view));
+$("speakOn").checked = store.get("speak", "1") === "1";
+$("speakOn").onchange = (e) => store.set("speak", e.target.checked ? "1" : "0");
+
+async function status() {
+  try {
+    const s = await (await fetch("/api/m/status")).json();
+    $("sub").textContent = s.mind.enabled ? `feeling ${s.mind.label}` + (s.mind.thought ? ` · ${s.mind.thought}` : "") : "online";
+    $("feel").textContent = s.mind.label; $("brainLbl").textContent = s.brain; $("thought").textContent = s.mind.thought ? `“${s.mind.thought}”` : "";
+    const tv = s.tv, pc = s.pc;
+    $("stats").innerHTML = [["TV", tv.configured ? (tv.online ? `${tv.model || "Bravia"} · reachable` : "not reachable") : "not set up"],
+      ["PC CPU", `${Math.round(pc.cpu)}%`], ["PC battery", pc.battery ? `${pc.battery[0]}%${pc.battery[1] ? " · charging" : ""}` : "–"]]
+      .map(([k, v]) => `<div class="stat"><span>${k}</span><b>${v}</b></div>`).join("");
+  } catch (_) {}
+}
+showView(store.get("view", "talk"));
+connect(); status(); setInterval(() => { if (!document.hidden) status(); }, 15000);
+</script>
+</body>
+</html>

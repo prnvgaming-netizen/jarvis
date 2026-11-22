@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JARVIS CRT Trainer</title>
+<style>
+  :root {
+    --bg: #030b14;
+    --panel: rgba(8, 26, 42, 0.78);
+    --panel-2: rgba(12, 36, 58, 0.6);
+    --line: rgba(63, 216, 255, 0.16);
+    --line-2: rgba(63, 216, 255, 0.32);
+    --cyan: #3fd8ff;
+    --cyan-faint: rgba(63, 216, 255, 0.08);
+    --green: #3ff0a0;
+    --amber: #ffb547;
+    --red: #ff6b6b;
+    --violet: #b78cff;
+    --text: #d6f3ff;
+    --muted: #6f9db3;
+    --sans: "Segoe UI", "Inter", system-ui, sans-serif;
+    --mono: "Cascadia Mono", "Consolas", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: radial-gradient(ellipse 60% 50% at 50% 20%, rgba(20, 90, 140, 0.22), transparent 70%),
+                radial-gradient(ellipse at bottom, #071a2b 0%, var(--bg) 60%);
+    background-color: var(--bg); color: var(--text); font: 14px/1.5 var(--sans);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  button { font: inherit; color: inherit; background: none; border: 1px solid var(--line-2); border-radius: 7px;
+           padding: 6px 12px; cursor: pointer; }
+  button:hover:not(:disabled) { background: var(--cyan-faint); border-color: var(--cyan); }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  button.primary { background: var(--cyan); color: var(--bg); border-color: var(--cyan); font-weight: 600; }
+  button.primary:hover:not(:disabled) { background: #7fe6ff; }
+  button.go { background: var(--green); color: var(--bg); border-color: var(--green); font-weight: 600; }
+  button.go:hover:not(:disabled) { background: #8ff7c6; }
+  select, input, textarea { font: inherit; color: var(--text); background: rgba(2, 12, 22, .8); border: 1px solid var(--line-2);
+                            border-radius: 7px; padding: 6px 10px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; backdrop-filter: blur(6px); }
+  h1, h2, h3 { margin: 0; font-weight: 600; }
+  .muted { color: var(--muted); }
+  kbd { font: 11px var(--mono); border: 1px solid var(--line-2); border-radius: 4px; padding: 0 4px; color: var(--muted); }
+
+  /* ---------- top bar */
+  header { display: flex; align-items: center; gap: 14px; padding: 10px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { font-size: 15px; letter-spacing: .18em; color: var(--cyan); }
+  header .prog { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+  .bar { width: 140px; height: 6px; border-radius: 99px; background: var(--cyan-faint); overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--cyan), var(--green)); width: 0; transition: width .4s; }
+  header .sp { flex: 1; }
+  header .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+  #timer { font: 600 15px var(--mono); color: var(--amber); display: none; }
+  #timer.low { color: var(--red); }
+
+  /* ---------- layout */
+  .app { flex: 1; display: grid; grid-template-columns: 250px minmax(0, 1fr) minmax(320px, 34%); gap: 12px; padding: 12px; min-height: 0; }
+  .col { display: flex; flex-direction: column; min-height: 0; }
+
+  /* ---------- question list */
+  .qlist { padding: 10px; overflow: auto; flex: 1; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 10px 10px 0; }
+  .chips button { padding: 2px 8px; font-size: 11px; border-radius: 99px; }
+  .chips button.on { background: var(--cyan); color: var(--bg); border-color: var(--cyan); }
+  .topic-h { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 12px 4px 4px; display: flex; justify-content: space-between; }
+  .qi { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 7px; cursor: pointer; border: 1px solid transparent; }
+  .qi:hover { background: var(--cyan-faint); }
+  .qi.on { border-color: var(--line-2); background: linear-gradient(90deg, rgba(63, 216, 255, .14), transparent); }
+  .qi .id { font: 11px var(--mono); color: var(--muted); width: 40px; flex: none; }
+  .qi .t { flex: 1; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .qi .ok { color: var(--green); flex: none; }
+  .qi .part { color: var(--amber); flex: none; font-size: 11px; }
+  .lv { flex: none; display: inline-flex; gap: 2px; }
+  .lv i { width: 5px; height: 5px; border-radius: 50%; background: var(--line-2); }
+  .lv i.f { background: var(--cyan); }
+  .lv.l4 i.f { background: var(--violet); }
+
+  /* ---------- question + editor */
+  .work { overflow: auto; padding: 0; display: flex; flex-direction: column; }
+  .qhead { padding: 14px 18px 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .qhead h2 { font-size: 18px; }
+  .tag { font-size: 11px; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--line-2); color: var(--cyan); }
+  .tag.l3 { color: var(--amber); border-color: rgba(255, 181, 71, .4); }
+  .tag.l4 { color: var(--violet); border-color: rgba(183, 140, 255, .4); }
+  .qbody { padding: 8px 18px 4px; }
+  .qbody p { margin: 6px 0; }
+  .qbody .lbl { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-top: 10px; }
+  .samples { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .samples pre { margin: 0; }
+  pre { font: 12.5px/1.45 var(--mono); background: rgba(2, 12, 22, .85); border: 1px solid var(--line); border-radius: 8px;
+        padding: 8px 10px; overflow: auto; white-space: pre; max-height: 220px; }
+  .editor-wrap { margin: 10px 18px 0; display: flex; border: 1px solid var(--line-2); border-radius: 10px; overflow: hidden;
+                 background: rgba(2, 10, 18, .92); min-height: 260px; flex: 1; }
+  .gutter { font: 13.5px/1.55 var(--mono); color: #3d6880; text-align: right; padding: 10px 8px 10px 10px; user-select: none;
+            overflow: hidden; white-space: pre; border-right: 1px solid var(--line); min-width: 42px; }
+  #code { flex: 1; border: 0; border-radius: 0; background: transparent; font: 13.5px/1.55 var(--mono); padding: 10px 12px;
+          resize: none; outline: none; white-space: pre; overflow: auto; tab-size: 4; color: #e8f8ff; min-height: 260px; }
+  .runbar { display: flex; align-items: center; gap: 8px; padding: 10px 18px; flex-wrap: wrap; }
+  .runbar .sp { flex: 1; }
+  .results { padding: 0 18px 16px; }
+  .verdict { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 10px; border: 1px solid; margin-bottom: 8px; }
+  .verdict b { font-size: 16px; }
+  .verdict.ac { border-color: rgba(63, 240, 160, .5); background: rgba(63, 240, 160, .08); color: var(--green); }
+  .verdict.bad { border-color: rgba(255, 107, 107, .5); background: rgba(255, 107, 107, .08); color: var(--red); }
+  .verdict.tle { border-color: rgba(255, 181, 71, .5); background: rgba(255, 181, 71, .08); color: var(--amber); }
+  .warn { color: var(--amber); font-size: 13px; margin: 4px 0 8px; }
+  .trow { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 6px; }
+  .trow summary { display: flex; align-items: center; gap: 10px; padding: 7px 10px; cursor: pointer; list-style: none; }
+  .trow summary::-webkit-details-marker { display: none; }
+  .st { font: 600 11px var(--mono); padding: 1px 6px; border-radius: 4px; width: 38px; text-align: center; flex: none; }
+  .st.AC { background: rgba(63, 240, 160, .15); color: var(--green); }
+  .st.WA, .st.RE { background: rgba(255, 107, 107, .15); color: var(--red); }
+  .st.TLE { background: rgba(255, 181, 71, .15); color: var(--amber); }
+  .trow .lab { flex: 1; font-size: 13px; }
+  .trow .ms { font: 11px var(--mono); color: var(--muted); }
+  .trow .hint { padding: 0 10px 6px 58px; color: var(--amber); font-size: 12.5px; }
+  .io { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 0 10px 10px; }
+  .io .lbl { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; margin-bottom: 2px; }
+  .io pre { max-height: 160px; }
+  .empty { padding: 40px 20px; text-align: center; color: var(--muted); }
+
+  /* ---------- coach */
+  .coach { overflow: hidden; }
+  .coach .ch { padding: 12px 14px 8px; border-bottom: 1px solid var(--line); }
+  .coach .ch h3 { font-size: 13px; letter-spacing: .14em; color: var(--cyan); display: flex; align-items: center; gap: 8px; }
+  .coach .qa { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .coach .qa button { font-size: 12px; padding: 4px 9px; }
+  .log { flex: 1; overflow: auto; padding: 12px 14px; }
+  .msg { margin-bottom: 14px; }
+  .msg.user { background: var(--cyan-faint); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin-left: 30px; white-space: pre-wrap; }
+  .msg.bot { line-height: 1.6; }
+  .msg.bot h1, .msg.bot h2, .msg.bot h3, .msg.bot h4 { font-size: 14.5px; color: var(--cyan); margin: 14px 0 6px; }
+  .msg.bot p { margin: 6px 0; }
+  .msg.bot ul, .msg.bot ol { margin: 6px 0; padding-left: 22px; }
+  .msg.bot code { font: 12.5px var(--mono); background: rgba(63, 216, 255, .1); border-radius: 4px; padding: 0 4px; }
+  .msg.bot pre code { background: none; padding: 0; }
+  .msg.bot pre { position: relative; max-height: none; }
+  .msg.bot .cp { position: absolute; top: 4px; right: 4px; font-size: 11px; padding: 1px 7px; background: var(--panel); }
+  .msg.bot table { border-collapse: collapse; margin: 8px 0; font-size: 13px; }
+  .msg.bot td, .msg.bot th { border: 1px solid var(--line-2); padding: 3px 8px; text-align: left; }
+  .msg.bot strong { color: #fff; }
+  .typing::after { content: "▍"; animation: blink 1s steps(2) infinite; color: var(--cyan); }
+  @keyframes blink { 50% { opacity: 0; } }
+  .ask { display: flex; gap: 6px; padding: 10px 14px; border-top: 1px solid var(--line); }
+  .ask textarea { flex: 1; resize: none; height: 42px; }
+  .strict { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; margin-left: auto; }
+
+  /* ---------- modal */
+  .modal { position: fixed; inset: 0; background: rgba(0, 0, 0, .6); display: none; align-items: center; justify-content: center; z-index: 10; padding: 16px; }
+  .modal.show { display: flex; }
+  .modal .box { max-width: 640px; width: 100%; max-height: 90vh; overflow: auto; padding: 20px 22px; }
+  .modal h2 { color: var(--cyan); margin-bottom: 10px; }
+  .modal .row { display: flex; gap: 10px; align-items: center; margin: 10px 0; flex-wrap: wrap; }
+  .rep td, .rep th { padding: 4px 8px; border-bottom: 1px solid var(--line); text-align: left; font-size: 13px; }
+  .rep { border-collapse: collapse; width: 100%; margin: 8px 0; }
+
+  @media (max-width: 1100px) {
+    body { overflow: auto; }
+    .app { grid-template-columns: 1fr; }
+    .qlist { max-height: 260px; }
+    .coach { min-height: 520px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>J.A.R.V.I.S. · CRT TRAINER</h1>
+  <div class="prog"><div class="bar"><i id="pbar"></i></div><span id="ptext">0 / 0 solved</span></div>
+  <span id="timer"></span>
+  <span class="sp"></span>
+  <div class="acts">
+    <button data-coach="roadmap">Roadmap</button>
+    <button data-coach="patterns">Key patterns</button>
+    <button data-coach="platform">Platform rules</button>
+    <button data-coach="debug">Debugging WA/RE/TLE</button>
+    <button id="mockBtn" class="primary">Mock exam</button>
+    <button onclick="location.href='/'">Command Center</button>
+  </div>
+</header>
+
+<div class="app">
+  <!-- questions -->
+  <section class="panel col">
+    <div class="chips" id="chips"></div>
+    <div class="qlist" id="qlist"></div>
+  </section>
+
+  <!-- question + editor + results -->
+  <section class="panel col work" id="work">
+    <div class="empty" id="welcome">
+      <h2 style="color:var(--cyan);margin-bottom:8px">Good evening, sir. Shall we pass this exam?</h2>
+      <p>Pick a question on the left, or press <b>Roadmap</b> and I'll plan tonight and start teaching.</p>
+      <p class="muted">Run = sample tests · Submit = every hidden test, judged for real · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> run · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd> submit</p>
+    </div>
+    <div id="qview" style="display:none;flex-direction:column;flex:1">
+      <div class="qhead"><h2 id="qtitle"></h2><span class="tag" id="qtopic"></span><span class="tag" id="qlevel"></span><span class="muted" id="qhidden" style="font-size:12px"></span></div>
+      <div class="qbody" id="qbody"></div>
+      <div class="editor-wrap"><div class="gutter" id="gutter">1</div><textarea id="code" spellcheck="false" autocomplete="off"
+        placeholder="# Write a complete program: read from input(), print only the answer."></textarea></div>
+      <div class="runbar">
+        <button id="runBtn">Run samples</button>
+        <button id="subBtn" class="go">Submit (all tests)</button>
+        <button id="resetBtn" title="Clear the editor">Reset</button>
+        <span class="sp"></span>
+        <span class="muted" id="runState" style="font-size:12px"></span>
+      </div>
+      <div class="results" id="results"></div>
+    </div>
+  </section>
+
+  <!-- coach -->
+  <section class="panel col coach">
+    <div class="ch">
+      <h3>CRT COACH <label class="strict" title="Strict practice: the full solution unlocks only after you've submitted an attempt"><input type="checkbox" id="strict" checked> Strict mode</label></h3>
+      <div class="qa">
+        <select id="teachSel"></select><button data-coach="teach">Teach topic</button>
+      </div>
+      <div class="qa">
+        <button data-coach="hint" data-needq>Hint</button>
+        <button data-coach="review" data-needq>Review my code</button>
+        <button data-coach="explain" data-needq id="solBtn">Full solution</button>
+        <button data-coach="similar" data-needq>Similar question</button>
+        <button id="clearChat" title="Start a fresh conversation">Clear</button>
+      </div>
+    </div>
+    <div class="log" id="log"></div>
+    <div class="ask">
+      <textarea id="askIn" placeholder="Ask the coach anything, or explain your approach..."></textarea>
+      <button class="primary" id="askBtn">Send</button>
+    </div>
+  </section>
+</div>
+
+<div class="modal" id="mockModal"><div class="panel box" id="mockBox"></div></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("crt:" + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("crt:" + k, JSON.stringify(v)); } catch {} },
+};
+
+let S = { questions: [], topics: [], mock: null, filter: store.get("filter", "All"), cur: null, q: null, busy: false };
+let chat = store.get("chat", []);
+
+// ---------------------------------------------------------------- data
+async function api(method, url, body) {
+  const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+  return r.json();
+}
+
+async function load() {
+  const d = await api("GET", "/api/crt/questions");
+  S.questions = d.questions; S.topics = d.topics; S.mock = d.mock; S.lastMock = d.last_mock;
+  const p = d.progress;
+  $("pbar").style.width = (100 * p.solved / p.total) + "%";
+  $("ptext").textContent = `${p.solved} / ${p.total} solved`;
+  if (!$("teachSel").options.length) $("teachSel").innerHTML = d.topics.map((t) => `<option>${t}</option>`).join("");
+  renderChips(); renderList(); renderMock();
+}
+
+// ---------------------------------------------------------------- question list
+function lvDots(l) { return `<span class="lv l${l}" title="Level ${l}">${[1, 2, 3, 4].map((i) => `<i class="${i <= l ? "f" : ""}"></i>`).join("")}</span>`; }
+
+function renderChips() {
+  const all = S.mock ? ["Mock"] : ["All", ...S.topics, "Unsolved"];
+  if (!all.includes(S.filter)) S.filter = all[0];
+  $("chips").innerHTML = all.map((t) => `<button class="${t === S.filter ? "on" : ""}" data-f="${t}">${t}</button>`).join("");
+}
+$("chips").addEventListener("click", (e) => { const f = e.target.dataset.f; if (f) { S.filter = f; store.set("filter", f); renderChips(); renderList(); } });
+
+function renderList() {
+  let qs = S.questions;
+  if (S.mock) {
+    const order = S.mock.questions;
+    qs = order.map((id) => qs.find((q) => q.id === id));
+    $("qlist").innerHTML = `<div class="topic-h"><span>Mock exam · ${qs.length} questions</span></div>` + qs.map((q, i) => {
+      const s = S.mock.scores[q.id];
+      const mark = s ? (s.verdict === "Accepted" ? `<span class="ok">✓</span>` : `<span class="part">${s.passed}/${s.total}</span>`) : "";
+      return `<div class="qi ${q.id === S.cur ? "on" : ""}" data-q="${q.id}"><span class="id">Q${i + 1}</span><span class="t">${esc(q.title)}</span>${lvDots(q.level)}${mark}</div>`;
+    }).join("");
+    return;
+  }
+  if (S.filter === "Unsolved") qs = qs.filter((q) => !q.solved);
+  else if (S.filter !== "All") qs = qs.filter((q) => q.topic === S.filter);
+  const groups = {};
+  qs.forEach((q) => (groups[q.topic] ||= []).push(q));
+  $("qlist").innerHTML = Object.entries(groups).map(([t, list]) => {
+    const all = S.questions.filter((q) => q.topic === t);
+    return `<div class="topic-h"><span>${t}</span><span>${all.filter((q) => q.solved).length}/${all.length}</span></div>` +
+      list.map((q) => `<div class="qi ${q.id === S.cur ? "on" : ""}" data-q="${q.id}"><span class="id">${q.id}</span><span class="t">${esc(q.title)}</span>${lvDots(q.level)}${q.solved ? `<span class="ok">✓</span>` : q.attempts ? `<span class="part">•</span>` : ""}</div>`).join("");
+  }).join("") || `<div class="empty">Everything here is solved. Splendid.</div>`;
+}
+$("qlist").addEventListener("click", (e) => { const el = e.target.closest("[data-q]"); if (el) openQ(el.dataset.q); });
+
+// ---------------------------------------------------------------- question view
+async function openQ(id) {
+  saveDraft();
+  const q = await api("GET", "/api/crt/question/" + id);
+  S.cur = id; S.q = q;
+  history_replace_hash("q=" + id);
+  $("welcome").style.display = "none"; $("qview").style.display = "flex";
+  $("qtitle").textContent = (S.mock ? "" : q.id + " · ") + q.title;
+  $("qtopic").textContent = q.topic;
+  $("qlevel").textContent = `L${q.level} · ${q.level_name}`; $("qlevel").className = "tag l" + q.level;
+  $("qhidden").textContent = `${q.samples.length} sample + ${q.hidden_tests} hidden tests`;
+  $("qbody").innerHTML = `<p>${esc(q.statement)}</p>
+    <div class="lbl">Input</div><p>${esc(q.input_format)}</p>
+    <div class="lbl">Output</div><p>${esc(q.output_format)}</p>
+    ${q.constraints ? `<div class="lbl">Constraints</div><p>${esc(q.constraints)}</p>` : ""}
+    ${q.samples.map((s, i) => `<div class="samples"><div><div class="lbl">Sample input ${i + 1}</div><pre>${esc(s.input)}</pre></div><div><div class="lbl">Sample output ${i + 1}</div><pre>${esc(s.output)}</pre></div></div>`).join("")}`;
+  $("code").value = store.get("draft:" + id, "");
+  syncGutter(); $("results").innerHTML = ""; $("runState").textContent = "";
+  updateSolBtn(); renderList();
+}
+function history_replace_hash(h) { try { window.history.replaceState(null, "", "#" + h); } catch {} }
+function saveDraft() { if (S.cur) store.set("draft:" + S.cur, $("code").value); }
+function updateSolBtn() {
+  const q = S.questions.find((x) => x.id === S.cur);
+  const locked = S.mock || ($("strict").checked && q && !q.attempts);
+  $("solBtn").disabled = !!locked;
+  $("solBtn").title = S.mock ? "No solutions during a mock exam" : locked ? "Strict mode: submit an attempt first" : "";
+  document.querySelectorAll("[data-coach=hint],[data-coach=similar]").forEach((b) => { b.disabled = !!S.mock; });
+}
+$("strict").checked = store.get("strict", true);
+$("strict").addEventListener("change", () => { store.set("strict", $("strict").checked); updateSolBtn(); });
+
+// ---------------------------------------------------------------- editor
+const code = $("code");
+function syncGutter() {
+  const n = code.value.split("\n").length;
+  $("gutter").textContent = Array.from({ length: n }, (_, i) => i + 1).join("\n");
+  $("gutter").scrollTop = code.scrollTop;
+}
+code.addEventListener("input", () => { syncGutter(); saveDraftSoon(); });
+code.addEventListener("scroll", () => { $("gutter").scrollTop = code.scrollTop; });
+let draftT; function saveDraftSoon() { clearTimeout(draftT); draftT = setTimeout(saveDraft, 400); }
+function insert(text) { document.execCommand("insertText", false, text) || code.setRangeText(text, code.selectionStart, code.selectionEnd, "end"); }
+code.addEventListener("keydown", (e) => {
+  const v = code.value, s = code.selectionStart, en = code.selectionEnd;
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(e.shiftKey ? "submit" : "run"); return; }
+  if (e.key === "Tab") {
+    e.preventDefault();
+    const ls = v.lastIndexOf("\n", s - 1) + 1;
+    if (s !== en || e.shiftKey) {  // indent / dedent selected lines
+      const le = v.indexOf("\n", en - (en > s && v[en - 1] === "\n" ? 1 : 0)); const end = le < 0 ? v.length : le;
+      const block = v.slice(ls, end).split("\n").map((l) => e.shiftKey ? l.replace(/^ {1,4}/, "") : "    " + l).join("\n");
+      code.setSelectionRange(ls, end); insert(block); code.setSelectionRange(ls, ls + block.length);
+    } else insert("    ");
+    return;
+  }
+  if (e.key === "Enter") {
+    e.preventDefault();
+    const ls = v.lastIndexOf("\n", s - 1) + 1;
+    const line = v.slice(ls, s);
+    let ind = line.match(/^ */)[0];
+    if (/:\s*(#.*)?$/.test(line)) ind += "    ";
+    insert("\n" + ind);
+    return;
+  }
+  if (e.key === "Backspace" && s === en) {
+    const ls = v.lastIndexOf("\n", s - 1) + 1;
+    const before = v.slice(ls, s);
+    if (before.length && /^ +$/.test(before)) {
+      e.preventDefault();
+      const cut = before.length % 4 || 4;
+      code.setSelectionRange(s - cut, s); insert("");
+    }
+  }
+});
+$("resetBtn").addEventListener("click", () => { if (code.value && !window.confirmReset) { window.confirmReset = true; $("resetBtn").textContent = "Sure? Reset"; setTimeout(() => { window.confirmReset = false; $("resetBtn").textContent = "Reset"; }, 2500); return; } code.value = ""; syncGutter(); saveDraft(); window.confirmReset = false; $("resetBtn").textContent = "Reset"; });
+
+// ---------------------------------------------------------------- judge
+$("runBtn").addEventListener("click", () => run("run"));
+$("subBtn").addEventListener("click", () => run("submit"));
+async function run(mode) {
+  if (!S.cur || S.busy) return;
+  if (!code.value.trim()) { $("runState").textContent = "Write some code first, sir."; return; }
+  S.busy = true; $("runBtn").disabled = $("subBtn").disabled = true;
+  $("runState").textContent = mode === "submit" ? "Judging against every test..." : "Running sample tests...";
+  saveDraft();
+  try {
+    const r = await api("POST", "/api/crt/run", { qid: S.cur, code: code.value, mode });
+    renderResults(r);
+    $("runState").textContent = "";
+    if (mode === "submit") { await load(); updateSolBtn(); }
+  } catch (err) { $("runState").textContent = "Error: " + err.message; }
+  S.busy = false; $("runBtn").disabled = $("subBtn").disabled = false;
+}
+function renderResults(r) {
+  const cls = r.verdict === "Accepted" ? "ac" : r.verdict.startsWith("Time") ? "tle" : "bad";
+  const what = r.mode === "run" ? "Sample tests" : "All tests";
+  let h = `<div class="verdict ${cls}"><b>${r.verdict}</b><span>${what}: ${r.passed} / ${r.total} passed</span>
+    ${r.verdict === "Accepted" && r.mode === "run" ? `<span class="muted">Samples pass. Now Submit to face the hidden tests.</span>` : ""}
+    ${r.verdict !== "Accepted" && !S.mock ? `<button style="margin-left:auto" onclick="coach('review')">Ask coach why</button>` : ""}</div>`;
+  h += r.warnings.map((w) => `<div class="warn">⚠ ${esc(w)}</div>`).join("");
+  h += r.results.map((t) => {
+    const io = t.input !== undefined ? `<div class="io"><div><div class="lbl">Input</div><pre>${esc(t.input)}</pre></div><div><div class="lbl">Expected</div><pre>${esc(t.expected)}</pre></div><div><div class="lbl">Your output</div><pre>${esc(t.got) || '<span class="muted">(nothing)</span>'}</pre></div></div>${t.stderr ? `<div class="io" style="grid-template-columns:1fr"><div><div class="lbl">Error</div><pre style="color:var(--red)">${esc(t.stderr)}</pre></div></div>` : ""}` : "";
+    const open = t.status !== "AC" && t.input !== undefined ? "open" : "";
+    return `<details class="trow" ${open}><summary><span class="st ${t.status}">${t.status}</span><span class="lab">#${t.n} ${t.sample ? "Sample" : "Hidden"} · ${esc(t.label)}</span><span class="ms">${t.ms} ms</span></summary>${t.hint ? `<div class="hint">${esc(t.hint)}</div>` : ""}${io || (t.sample ? "" : `<div class="hint muted" style="color:var(--muted)">${t.status === "AC" ? "Hidden test passed." : S.mock ? "Hidden test - details stay hidden during the mock." : "Hidden test (the first failing one is shown in full)."}</div>`)}</details>`;
+  }).join("");
+  $("results").innerHTML = h;
+  $("results").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+// ---------------------------------------------------------------- coach
+function md(src) {
+  const blocks = [];
+  src = src.replace(/```(\w*)\n?([\s\S]*?)(```|$)/g, (_, lang, body) => { blocks.push(body.replace(/\n$/, "")); return `\u0000${blocks.length - 1}\u0000`; });
+  const inline = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>");
+  const out = []; let list = null, table = null;
+  const flush = () => { if (list) { out.push(`<${list.t}>${list.items.map((i) => `<li>${i}</li>`).join("")}</${list.t}>`); list = null; }
+                        if (table) { out.push(`<table>${table.map((r, i) => `<tr>${r.map((c) => i ? `<td>${inline(c)}</td>` : `<th>${inline(c)}</th>`).join("")}</tr>`).join("")}</table>`); table = null; } };
+  for (const line of src.split("\n")) {
+    let m;
+    if ((m = line.match(/^\u0000(\d+)\u0000$/))) { flush(); out.push(`<pre><button class="cp">Copy</button><code>${esc(blocks[+m[1]])}</code></pre>`); continue; }
+    if (/^\s*\|.*\|\s*$/.test(line)) { if (list) flush(); if (/^\s*\|[\s:|-]+\|\s*$/.test(line)) continue; (table ||= []).push(line.trim().slice(1, -1).split("|").map((c) => c.trim())); continue; }
+    if ((m = line.match(/^(#{1,4})\s+(.*)/))) { flush(); out.push(`<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`); continue; }
+    if ((m = line.match(/^\s*[-*]\s+(.*)/))) { if (table) flush(); if (!list || list.t !== "ul") { flush(); list = { t: "ul", items: [] }; } list.items.push(inline(m[1])); continue; }
+    if ((m = line.match(/^\s*\d+[.)]\s+(.*)/))) { if (table) flush(); if (!list || list.t !== "ol") { flush(); list = { t: "ol", items: [] }; } list.items.push(inline(m[1])); continue; }
+    flush();
+    if (line.trim()) out.push(`<p>${inline(line)}</p>`);
+  }
+  flush();
+  return out.join("").replace(/\u0000(\d+)\u0000/g, (_, i) => `<pre><code>${esc(blocks[+i])}</code></pre>`);
+}
+$("log").addEventListener("click", (e) => {
+  if (!e.target.classList.contains("cp")) return;
+  const t = e.target.nextElementSibling.textContent;
+  navigator.clipboard?.writeText(t).then(() => { e.target.textContent = "Copied"; setTimeout(() => (e.target.textContent = "Copy"), 1200); });
+});
+
+function renderLog() {
+  $("log").innerHTML = chat.length ? chat.map((h) => h.role === "user" ? `<div class="msg user">${esc(h.text)}</div>` : `<div class="msg bot">${md(h.text)}</div>`).join("")
+    : `<div class="msg bot">${md("Coach online, sir. Press **Roadmap** to plan tonight and start with Conditional Statements, **Teach topic** for a focused lesson, or open a question and press **Hint** / **Review my code**.\n\nEvery verdict you see comes from actually running your code against the tests - no guesses.")}</div>`;
+  $("log").scrollTop = $("log").scrollHeight;
+}
+
+const LABELS = { roadmap: "Give me the roadmap and start teaching.", patterns: "Teach me the key programming patterns.",
+  platform: "Teach me the coding-platform rules.", debug: "How do I debug WA / RE / TLE?", hint: "Hint, please.",
+  review: "Review my code.", explain: "Show me the full solution.", similar: "Give me a similar question.",
+  mock_review: "Analyse my mock exam." };
+
+async function coach(mode, message) {
+  if (S.coaching) return;
+  const needQ = ["hint", "review", "explain", "similar"].includes(mode);
+  if (needQ && !S.cur) { chat.push({ role: "bot", text: "Open a question first, sir." }); renderLog(); return; }
+  const topic = $("teachSel").value;
+  const shown = message || (mode === "teach" ? `Teach me ${topic}.` : LABELS[mode] || "");
+  const prior = chat.slice(-10);
+  chat.push({ role: "user", text: shown });
+  const bot = { role: "bot", text: "" }; chat.push(bot);
+  renderLog();
+  const el = $("log").lastElementChild; el.classList.add("typing");
+  S.coaching = true; $("askBtn").disabled = true;
+  try {
+    const r = await fetch("/api/crt/coach", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode, message, topic, qid: S.cur, code: code.value, history: prior }) });
+    const reader = r.body.getReader(); const dec = new TextDecoder();
+    let pending = false;
+    for (;;) {
+      const { done, value } = await reader.read(); if (done) break;
+      bot.text += dec.decode(value, { stream: true });
+      if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; const stick = $("log").scrollHeight - $("log").scrollTop - $("log").clientHeight < 80; el.innerHTML = md(bot.text); if (stick) $("log").scrollTop = $("log").scrollHeight; }); }
+    }
+  } catch (err) { bot.text += `\n\n*(Couldn't reach the coach: ${err.message})*`; }
+  el.classList.remove("typing"); el.innerHTML = md(bot.text || "*(no reply)*");
+  S.coaching = false; $("askBtn").disabled = false;
+  chat = chat.slice(-40); store.set("chat", chat);
+}
+document.querySelectorAll("[data-coach]").forEach((b) => b.addEventListener("click", () => coach(b.dataset.coach)));
+$("askBtn").addEventListener("click", () => { const t = $("askIn").value.trim(); if (t) { $("askIn").value = ""; coach("chat", t); } });
+$("askIn").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("askBtn").click(); } });
+$("clearChat").addEventListener("click", () => { chat = []; store.set("chat", chat); renderLog(); });
+
+// ---------------------------------------------------------------- mock exam
+let tick;
+function renderMock() {
+  const m = S.mock;
+  $("mockBtn").textContent = m ? "Finish mock" : "Mock exam";
+  clearInterval(tick);
+  if (!m) { $("timer").style.display = "none"; return; }
+  $("timer").style.display = "inline";
+  const end = new Date(m.deadline).getTime();
+  const draw = () => {
+    const left = Math.max(0, end - Date.now());
+    const hh = Math.floor(left / 3600000), mm = Math.floor(left / 60000) % 60, ss = Math.floor(left / 1000) % 60;
+    $("timer").textContent = `⏱ ${hh}:${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}`;
+    $("timer").classList.toggle("low", left < 600000);
+    if (left <= 0) { clearInterval(tick); finishMock(); }
+  };
+  draw(); tick = setInterval(draw, 1000);
+}
+$("mockBtn").addEventListener("click", () => S.mock ? confirmFinish() : showMockSetup());
+function showMockSetup() {
+  $("mockBox").innerHTML = `<h2>Mock CRT exam</h2>
+    <p>A realistic timed programming test mixing all seven topics: one third easy, one third intermediate, one third difficult/tricky.
+    Hidden test details stay hidden, and the coach gives no hints until you finish. Your best submission per question counts.</p>
+    <div class="row"><label>Questions <select id="mSize"><option value="30">30 (10 easy · 10 medium · 10 hard)</option><option value="20">20 (6 · 6 · 8)</option></select></label>
+    <label>Time <select id="mMin"><option>60</option><option>90</option><option selected>120</option><option>180</option></select> minutes</label></div>
+    <div class="row"><button class="primary" id="mGo">Start the clock</button><button onclick="closeModal()">Cancel</button></div>`;
+  $("mockModal").classList.add("show");
+  $("mGo").onclick = async () => {
+    await api("POST", "/api/crt/mock/start", { size: +$("mSize").value, minutes: +$("mMin").value });
+    closeModal(); chat.push({ role: "bot", text: "Mock exam started. No hints from me until you finish, sir. Good luck." }); renderLog();
+    await load(); openQ(S.mock.questions[0]);
+  };
+}
+function confirmFinish() {
+  const done = Object.keys(S.mock.scores).length;
+  $("mockBox").innerHTML = `<h2>Finish the mock?</h2><p>You've attempted ${done} of ${S.mock.questions.length} questions.</p>
+    <div class="row"><button class="primary" id="fGo">Finish and score it</button><button onclick="closeModal()">Keep going</button></div>`;
+  $("mockModal").classList.add("show");
+  $("fGo").onclick = finishMock;
+}
+async function finishMock() {
+  const r = await api("POST", "/api/crt/mock/finish");
+  await load();
+  if (!r || !r.rows) { closeModal(); return; }
+  $("mockBox").innerHTML = `<h2>Mock result: ${r.score}%</h2>
+    <p><b>${r.solved}</b> of ${r.total} questions passed every test.</p>
+    <p>${Object.entries(r.topics).map(([t, v]) => `<span class="tag" style="margin:2px;display:inline-block;color:${v >= 80 ? "var(--green)" : v >= 50 ? "var(--amber)" : "var(--red)"}">${t} ${v}%</span>`).join("")}</p>
+    <table class="rep"><tr><th>#</th><th>Question</th><th>Topic</th><th>Result</th></tr>${r.rows.map((x, i) => `<tr><td>${i + 1}</td><td>${x.id} ${esc(x.title)}</td><td>${x.topic}</td><td style="color:${x.verdict === "Accepted" ? "var(--green)" : "var(--red)"}">${x.verdict}${x.verdict !== "Accepted" && x.verdict !== "Not attempted" ? ` (${x.passed}/${x.total})` : ""}</td></tr>`).join("")}</table>
+    <div class="row"><button class="primary" id="anal">Coach: analyse my result</button><button onclick="closeModal()">Close</button></div>`;
+  $("mockModal").classList.add("show");
+  $("anal").onclick = () => { closeModal(); coach("mock_review"); };
+}
+function closeModal() { $("mockModal").classList.remove("show"); }
+$("mockModal").addEventListener("click", (e) => { if (e.target.id === "mockModal") closeModal(); });
+
+// ---------------------------------------------------------------- boot
+(async () => {
+  renderLog();
+  await load();
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (S.mock) openQ(h.get("q") && S.mock.questions.includes(h.get("q")) ? h.get("q") : S.mock.questions[0]);
+  else if (h.get("q") && S.questions.some((q) => q.id === h.get("q"))) openQ(h.get("q"));
+  if (h.get("teach")) { const t = S.topics.find((x) => x.toLowerCase() === h.get("teach").toLowerCase()); if (t) { $("teachSel").value = t; coach("teach"); } }
+  addEventListener("beforeunload", saveDraft);
+})();
+</script>
+</body>
+</html>

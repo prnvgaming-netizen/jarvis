@@ -1,0 +1,178 @@
+/* JARVIS FX layer - purely visual, sits on top of index.html styles.
+   Remove the two fx.* lines from index.html to switch it all off. */
+
+@property --fxa { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+
+:root { --fx: #3fd8ff; --fx-rgb: 63, 216, 255; }
+body[data-jstate="listening"] { --fx: #3ff0a0; --fx-rgb: 63, 240, 160; }
+body[data-jstate="thinking"]  { --fx: #b78cff; --fx-rgb: 183, 140, 255; }
+body[data-jstate="speaking"]  { --fx: #ffb547; --fx-rgb: 255, 181, 71; }
+
+/* ---------- living background ---------- */
+#fxStars { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; }
+body::before {
+  content: ""; position: fixed; inset: -20%; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(40% 35% at 20% 25%, rgba(var(--fx-rgb), 0.10), transparent 70%),
+    radial-gradient(35% 30% at 80% 70%, rgba(120, 90, 255, 0.08), transparent 70%),
+    radial-gradient(30% 30% at 60% 15%, rgba(0, 180, 255, 0.07), transparent 70%);
+  animation: fxAurora 26s ease-in-out infinite alternate;
+  transition: background 1s;
+}
+@keyframes fxAurora {
+  0%   { transform: translate(0, 0) rotate(0deg) scale(1); }
+  50%  { transform: translate(3%, -2%) rotate(4deg) scale(1.06); }
+  100% { transform: translate(-3%, 2%) rotate(-3deg) scale(1.02); }
+}
+body::after { animation: fxGrid 40s linear infinite; }
+@keyframes fxGrid { to { background-position: 48px 48px, 48px 48px; } }
+
+/* scanlines + vignette + state-coloured edge glow */
+.fx-scan {
+  position: fixed; inset: 0; z-index: 40; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(255,255,255,0.018) 0 1px, transparent 1px 3px);
+  mix-blend-mode: overlay;
+}
+.fx-vig {
+  position: fixed; inset: 0; z-index: 39; pointer-events: none;
+  box-shadow: inset 0 0 160px rgba(0, 0, 0, 0.75), inset 0 0 60px rgba(var(--fx-rgb), 0.10);
+  transition: box-shadow .8s;
+}
+body[data-jstate="listening"] .fx-vig,
+body[data-jstate="speaking"] .fx-vig { animation: fxBreath 1.6s ease-in-out infinite; }
+body[data-jstate="thinking"] .fx-vig { animation: fxBreath 0.9s ease-in-out infinite; }
+@keyframes fxBreath { 50% { box-shadow: inset 0 0 160px rgba(0,0,0,0.7), inset 0 0 120px rgba(var(--fx-rgb), 0.28); } }
+
+.fx-sweep {
+  position: fixed; left: 0; right: 0; height: 120px; top: -140px; z-index: 38; pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgba(var(--fx-rgb), 0.05) 60%, rgba(var(--fx-rgb), 0.18) 98%, transparent);
+  animation: fxSweep 9s linear infinite;
+}
+@keyframes fxSweep { to { top: 110vh; } }
+
+/* screen-corner HUD brackets */
+.fx-c { position: fixed; width: 34px; height: 34px; z-index: 41; pointer-events: none; border: 2px solid var(--fx); opacity: .55; filter: drop-shadow(0 0 6px var(--fx)); transition: border-color .8s; }
+.fx-c.tl { top: 4px; left: 4px; border-right: 0; border-bottom: 0; }
+.fx-c.tr { top: 4px; right: 4px; border-left: 0; border-bottom: 0; }
+.fx-c.bl { bottom: 4px; left: 4px; border-right: 0; border-top: 0; }
+.fx-c.br { bottom: 4px; right: 4px; border-left: 0; border-top: 0; }
+
+/* ---------- panels: glass, spotlight, sweeping border ---------- */
+.panel {
+  background:
+    radial-gradient(420px circle at var(--mx, -500px) var(--my, -500px), rgba(var(--fx-rgb), 0.09), transparent 60%),
+    linear-gradient(160deg, rgba(14, 40, 64, 0.78), rgba(5, 16, 28, 0.82));
+  border-color: rgba(var(--fx-rgb), 0.18);
+  backdrop-filter: blur(12px) saturate(140%);
+  transition: border-color .4s, box-shadow .4s, transform .4s;
+}
+.panel:hover { border-color: rgba(var(--fx-rgb), 0.38); box-shadow: inset 0 0 30px rgba(var(--fx-rgb), 0.06), 0 0 24px rgba(var(--fx-rgb), 0.12), 0 8px 30px rgba(0,0,0,0.45); }
+.panel::after {
+  content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: conic-gradient(from var(--fxa), transparent 0 70%, rgba(var(--fx-rgb), 0.9) 85%, transparent 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  opacity: 0; transition: opacity .5s;
+  animation: fxSpin 4s linear infinite;
+}
+.panel:hover::after { opacity: 1; }
+body[data-jstate="thinking"] .p-graph::after,
+body[data-jstate="thinking"] .p-convo::after,
+body[data-jstate="thinking"] .p-core::after { opacity: 1; animation-duration: 1.4s; }
+@keyframes fxSpin { to { --fxa: 360deg; } }
+.panel::before { background:
+      linear-gradient(var(--fx), var(--fx)) top left / 18px 2px no-repeat,
+      linear-gradient(var(--fx), var(--fx)) top left / 2px 18px no-repeat,
+      linear-gradient(var(--fx), var(--fx)) bottom right / 18px 2px no-repeat,
+      linear-gradient(var(--fx), var(--fx)) bottom right / 2px 18px no-repeat; opacity: .8; }
+
+/* panels power on one after another */
+body.fx-on .panel, body.fx-on .top > *, body.fx-on .bottom > * { animation: fxIn .7s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 70ms); }
+@keyframes fxIn {
+  0% { opacity: 0; transform: translateY(14px) scale(.98); filter: blur(6px) brightness(2); }
+  60% { opacity: 1; filter: blur(0) brightness(1.4); }
+  100% { opacity: 1; transform: none; filter: none; }
+}
+
+/* ---------- top bar ---------- */
+.clock { position: relative; padding: 4px 34px; }
+.clock::before, .clock::after {
+  content: ""; position: absolute; top: 50%; width: 60px; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--fx)); box-shadow: 0 0 8px var(--fx);
+}
+.clock::before { right: 100%; }
+.clock::after { left: 100%; transform: scaleX(-1); }
+.clock b {
+  font-size: 28px; letter-spacing: .1em;
+  background: linear-gradient(180deg, #fff 10%, var(--fx) 90%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 10px rgba(var(--fx-rgb), .6));
+}
+.clock b.fx-glitch { animation: fxGlitch .35s steps(2) 1; }
+@keyframes fxGlitch {
+  0% { transform: translate(0); } 25% { transform: translate(-2px, 1px) skewX(-8deg); filter: drop-shadow(2px 0 #f0f) drop-shadow(-2px 0 #0ff); }
+  50% { transform: translate(2px, -1px); } 100% { transform: none; }
+}
+.pill, .search { box-shadow: 0 0 18px rgba(var(--fx-rgb), .12); }
+.search:focus-within { border-color: var(--fx); box-shadow: 0 0 22px rgba(var(--fx-rgb), .35); }
+
+/* ---------- brand logo becomes a spinning reactor ---------- */
+.brand .logo { position: relative; border-color: var(--fx); animation: fxSpinSlow 12s linear infinite; border-style: dashed; }
+.brand .logo::before { content: ""; position: absolute; inset: 4px; border-radius: 50%; border: 2px solid transparent; border-top-color: var(--fx); border-bottom-color: var(--fx); animation: fxSpinSlow 2.5s linear infinite reverse; }
+.brand .logo::after { background: var(--fx); box-shadow: 0 0 16px var(--fx), 0 0 40px var(--fx); }
+.brand b { background: linear-gradient(90deg, #fff, var(--fx), #fff); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: fxShine 5s linear infinite; }
+@keyframes fxSpinSlow { to { transform: rotate(360deg); } }
+@keyframes fxShine { to { background-position: -200% 0; } }
+
+/* ---------- talk button / mic ---------- */
+.talkbtn { position: relative; overflow: hidden; border-color: var(--fx) !important; box-shadow: 0 0 24px rgba(var(--fx-rgb), .35), inset 0 0 18px rgba(var(--fx-rgb), .15) !important; }
+.talkbtn::after {
+  content: ""; position: absolute; top: 0; bottom: 0; width: 40%; left: -60%;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,.22), transparent);
+  animation: fxShimmer 3.5s ease-in-out infinite;
+}
+@keyframes fxShimmer { 60%, 100% { left: 130%; } }
+.micbtn { border-color: var(--fx); box-shadow: 0 0 0 8px rgba(var(--fx-rgb), .08), 0 0 30px rgba(var(--fx-rgb), .5); }
+.qa button { transition: transform .2s, box-shadow .2s; }
+.qa button:hover { transform: translateY(-2px); box-shadow: 0 0 14px rgba(var(--fx-rgb), .5); }
+#textIn:focus { border-color: var(--fx) !important; box-shadow: 0 0 20px rgba(var(--fx-rgb), .3); }
+nav button.on { box-shadow: inset 3px 0 0 var(--fx), 0 0 16px rgba(var(--fx-rgb), .15); }
+
+/* ---------- boot screen ---------- */
+#boot { overflow: hidden; background: radial-gradient(circle at center, #062a40 0%, #020810 70%) !important; }
+#boot .logo { display: none; }
+.fx-reactor { position: relative; width: clamp(130px, 30vh, 250px); height: clamp(130px, 30vh, 250px); flex: none; }
+#boot { gap: clamp(8px, 2.2vh, 22px) !important; }
+.fx-reactor svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.fx-reactor .r1 { animation: fxSpinSlow 18s linear infinite; transform-origin: 50% 50%; }
+.fx-reactor .r2 { animation: fxSpinSlow 7s linear infinite reverse; transform-origin: 50% 50%; }
+.fx-reactor .r3 { animation: fxSpinSlow 3s linear infinite; transform-origin: 50% 50%; }
+.fx-reactor .core { animation: fxCore 2.2s ease-in-out infinite; transform-origin: 50% 50%; }
+@keyframes fxCore { 50% { opacity: .65; transform: scale(.92); } }
+#boot h1 { font-size: clamp(30px, 6vh, 46px); animation: fxFlicker 4s infinite; }
+@keyframes fxFlicker { 0%, 19%, 21%, 62%, 64%, 100% { opacity: 1; } 20%, 63% { opacity: .4; } }
+.fx-bootlog { font-family: var(--mono); font-size: 11px; color: rgba(63, 216, 255, .75); min-height: 0; width: min(440px, 90vw); line-height: 1.5; text-align: left; }
+.fx-bootlog div::before { content: "> "; color: #3ff0a0; }
+.fx-bootlog .ok { color: #3ff0a0; float: right; }
+#boot button { position: relative; overflow: hidden; transition: transform .2s, box-shadow .2s; }
+#boot button:hover { transform: scale(1.06); box-shadow: 0 0 40px var(--cyan); }
+#boot.fx-out { animation: fxOut .9s cubic-bezier(.7,0,.3,1) forwards; display: flex !important; }
+@keyframes fxOut {
+  0% { opacity: 1; filter: brightness(1); }
+  30% { filter: brightness(3); }
+  100% { opacity: 0; transform: scale(1.6); filter: brightness(4) blur(10px); visibility: hidden; }
+}
+.fx-hex { position: absolute; inset: 0; pointer-events: none; opacity: .12;
+  background-image: radial-gradient(circle, var(--cyan) 1px, transparent 1.5px); background-size: 22px 22px;
+  -webkit-mask: radial-gradient(circle at center, #000 0%, transparent 60%); mask: radial-gradient(circle at center, #000 0%, transparent 60%);
+  animation: fxPulseHex 3s ease-in-out infinite; }
+@keyframes fxPulseHex { 50% { opacity: .25; } }
+
+/* click ripple */
+.fx-ripple { position: fixed; z-index: 60; pointer-events: none; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; border: 2px solid var(--fx); animation: fxRip .6s ease-out forwards; }
+@keyframes fxRip { to { transform: scale(9); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  #fxStars, .fx-sweep { display: none; }
+}
+@media (max-width: 760px) { .fx-c, .fx-sweep, .clock::before, .clock::after { display: none; } }

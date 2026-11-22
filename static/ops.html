@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JARVIS Ops</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 3l11 4v8c0 7-5 12-11 14C10 27 5 22 5 15V7z' fill='none' stroke='%2300e5ff' stroke-width='3'/></svg>">
+<style>
+  :root { --bg: #050b12; --panel: #0b1621; --line: #16314a; --text: #dcefff; --dim: #7f9bb3; --c: #00d8f0; --ok: #3ddc97;
+    --warn: #f5b942; --bad: #ff5d73; }
+  :root[data-theme="light"] { --bg: #f3f7fb; --panel: #fff; --line: #d3e0ec; --text: #0e2233; --dim: #557086; --c: #007f99; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 14px 24px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 18px; letter-spacing: .2em; color: var(--c); font-weight: 600; }
+  header nav { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+  .tabs { display: flex; gap: 4px; }
+  .tabs button { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--dim); padding: 6px 12px; cursor: pointer; font: inherit; letter-spacing: .1em; font-size: 13px; }
+  .tabs button[aria-selected="true"] { color: var(--c); border-color: var(--c); }
+  a, button, input, textarea { font: inherit; }
+  .btn { background: transparent; color: var(--text); border: 1px solid var(--line); padding: 7px 14px; border-radius: 8px; cursor: pointer; text-decoration: none; font-size: 13px; }
+  .btn:hover { border-color: var(--c); }
+  .btn.primary { background: var(--c); color: #001018; border-color: var(--c); font-weight: 600; }
+  .btn.danger { border-color: var(--bad); color: var(--bad); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+  main { padding: 20px 24px; max-width: 1280px; margin: 0 auto; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-width: 0; }
+  .card h2 { margin: 0 0 10px; font-size: 13px; letter-spacing: .15em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+  .proto h3 { margin: 0; font-size: 18px; }
+  .proto h3 span { color: var(--c); font-weight: 300; font-size: 13px; letter-spacing: .15em; margin-left: 6px; }
+  .proto ol { margin: 10px 0; padding-left: 20px; color: var(--dim); font-size: 13.5px; }
+  .proto .meta { font-size: 12px; color: var(--dim); }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  input, textarea { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 13.5px; }
+  textarea { min-height: 120px; resize: vertical; }
+  .log { margin-top: 14px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); min-height: 48px; white-space: pre-wrap; font-size: 14px; }
+  .log .t { color: var(--dim); font-size: 12px; }
+  .big { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .shield { width: 64px; height: 64px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; font-size: 28px; }
+  .shield.on { border-color: var(--bad); box-shadow: 0 0 24px rgba(255,93,115,.35); }
+  .shield.presence { border-color: var(--ok); box-shadow: 0 0 24px rgba(61,220,151,.3); }
+  .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin-top: 10px; }
+  .shot { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--bg); }
+  .shot img { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; cursor: zoom-in; }
+  .shot div { padding: 6px 8px; font-size: 12px; color: var(--dim); }
+  .shot b { color: var(--bad); font-weight: 600; }
+  .sec-top { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(300px, 1.3fr); gap: 16px; }
+  .modes { padding-left: 18px; margin: 10px 0; } .modes li { margin: 3px 0; }
+  .cam { position: relative; aspect-ratio: 16/9; background: #000; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); }
+  .cam img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .camoff { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); text-align: center; padding: 20px; font-size: 14px; }
+  .faces { display: flex; gap: 12px; flex-wrap: wrap; }
+  .face { width: 120px; text-align: center; font-size: 13px; position: relative; }
+  .face .ph { width: 120px; height: 120px; border-radius: 12px; border: 1px solid var(--line); object-fit: cover; display: grid; place-items: center; font-size: 40px; background: var(--bg); }
+  .face.owner .ph { border-color: var(--ok); }
+  .face small { display: block; color: var(--dim); }
+  .face .x { position: absolute; top: 2px; right: 4px; background: rgba(0,0,0,.6); border: 0; color: #fff; border-radius: 6px; cursor: pointer; padding: 0 6px; }
+  .kind { display: inline-block; font-size: 10.5px; letter-spacing: .12em; padding: 0 6px; border-radius: 4px; border: 1px solid; margin-right: 4px; }
+  .k-intruder { color: var(--bad); } .k-visitor { color: var(--c); } .k-owner { color: var(--ok); } .k-motion, .k-watcher { color: var(--warn); }
+  .shot .desc { color: var(--text); font-size: 12.5px; padding-top: 0; }
+  .shot video { display: block; width: 100%; aspect-ratio: 16/9; background: #000; }
+  @media (max-width: 860px) { .sec-top { grid-template-columns: 1fr; } }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+  .tile { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .tile small { color: var(--dim); font-size: 12px; display: block; }
+  .tile b { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; margin-top: 6px; }
+  .bar i { display: block; height: 100%; background: var(--c); }
+  .bar.warn i { background: var(--warn); } .bar.bad i { background: var(--bad); }
+  .cat { display: grid; grid-template-columns: 110px 1fr 90px; gap: 10px; align-items: center; font-size: 13.5px; padding: 3px 0; }
+  .cat span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+  .spark { display: flex; align-items: flex-end; gap: 2px; height: 80px; margin-top: 8px; }
+  .spark i { flex: 1; background: var(--c); opacity: .75; border-radius: 2px 2px 0 0; min-height: 1px; }
+  .spark i:hover { opacity: 1; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  td { padding: 6px 4px; border-bottom: 1px solid var(--line); }
+  td.amt { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .credit { color: var(--ok); }
+  .hint { font-size: 12.5px; color: var(--dim); }
+  .empty { text-align: center; color: var(--dim); padding: 30px 10px; }
+  .scroll { overflow-x: auto; }
+  dialog { border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 12px; padding: 0; max-width: 92vw; }
+  dialog img { display: block; max-width: 92vw; max-height: 82vh; }
+  label.ck { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--dim); }
+  label.ck input { width: auto; }
+  @media (max-width: 640px) { main { padding: 16px; } header { padding: 12px 16px; } .cat { grid-template-columns: 90px 1fr 76px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>OPS</h1>
+  <div class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-tab="protocols">PROTOCOLS</button>
+    <button role="tab" aria-selected="false" data-tab="security">SECURITY</button>
+    <button role="tab" aria-selected="false" data-tab="money">MONEY</button>
+  </div>
+  <nav><a class="btn" href="/hud">HUD</a><a class="btn" href="/">Command center</a></nav>
+</header>
+<main>
+  <section id="protocols" role="tabpanel">
+    <div class="grid" id="protoGrid"></div>
+    <div class="log" id="protoLog" aria-live="polite"><span class="t">Run a protocol and JARVIS's progress appears here. Or just say "Hey JARVIS, initiate House Party protocol".</span></div>
+    <div class="card" style="margin-top:16px">
+      <h2>New / edit protocol</h2>
+      <div class="row"><input id="pName" placeholder="Name, e.g. Coding" aria-label="Protocol name" style="max-width:280px"></div>
+      <textarea id="pSteps" style="margin-top:8px" aria-label="Steps" placeholder="One step per line, in plain words:
+Open VS Code
+Play lo-fi music on Spotify
+Start a 45-minute focus timer
+Turn call guard to busy mode"></textarea>
+      <div class="row" style="margin-top:8px"><button class="btn primary" id="pSave">Save protocol</button><span class="hint" id="pMsg"></span></div>
+    </div>
+  </section>
+
+  <section id="security" role="tabpanel" hidden>
+    <div class="sec-top">
+      <div class="card">
+        <h2>Sentry</h2>
+        <div class="big"><div class="shield" id="shield" aria-hidden="true">🛡</div>
+          <div><b id="secState">Off</b><div class="hint" id="secSub">Face-aware webcam guard</div></div></div>
+        <div class="row" style="margin-top:12px">
+          <button class="btn primary" id="guardBtn" title="Arms itself when you leave, disarms on your face">Guardian (auto)</button>
+          <button class="btn" id="armBtn">Arm now</button>
+          <button class="btn" id="presBtn">Presence lock</button>
+          <button class="btn danger" id="offBtn">Disarm</button>
+        </div>
+        <ul class="hint modes">
+          <li><b>Guardian</b>: always on. Watches your back while you work, locks + arms when you leave, disarms when it sees your face.</li>
+          <li><b>Arm now</b>: you're leaving. Strangers are challenged by appearance, filmed, then alarm + PC lock if they stay.</li>
+        </ul>
+        <div class="row"><label class="ck"><input type="checkbox" id="sVoice"> Speak to people in the room</label>
+          <label class="ck"><input type="checkbox" id="sAlarm"> Alarm + lock if a stranger stays</label></div>
+        <div class="row"><label class="ck"><input type="checkbox" id="sDisarm"> Your face disarms sentry</label>
+          <label class="ck"><input type="checkbox" id="sLock"> Lock PC when you leave</label></div>
+        <div class="row" style="margin-top:4px"><span class="hint">You count as gone after</span><input id="sAway" type="number" min="15" max="1800" style="width:84px" aria-label="Away seconds"><span class="hint">s</span></div>
+      </div>
+      <div class="card live">
+        <h2>Live view</h2>
+        <div class="cam"><img id="liveImg" alt="Live sentry camera" hidden><div class="camoff" id="camOff">Camera idle. Start Guardian or Sentry to see what JARVIS sees.</div></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h2>Known faces</h2>
+      <div class="faces" id="faces"></div>
+      <div class="row" style="margin-top:10px">
+        <input id="faceName" placeholder="me, or a name like Mom" aria-label="Whose face" style="max-width:220px">
+        <button class="btn primary" id="faceBtn">Learn face (6 s)</button>
+        <span class="hint" id="faceMsg">Sit facing the camera in good light and turn your head slowly.</span>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <div class="row"><h2 style="margin:0">Sentry log</h2><span class="hint" id="evCount"></span><button class="btn" id="clearEv" style="margin-left:auto">Clear log &amp; media</button></div>
+      <div class="shots" id="shots"></div>
+    </div>
+  </section>
+
+  <section id="money" role="tabpanel" hidden>
+    <div class="row" style="margin-bottom:12px">
+      <div class="tabs" id="period">
+        <button aria-selected="false" data-p="today">TODAY</button><button aria-selected="false" data-p="week">WEEK</button>
+        <button aria-selected="true" data-p="month">MONTH</button><button aria-selected="false" data-p="all">ALL</button>
+      </div>
+      <button class="btn" id="syncBtn" style="margin-left:auto">Sync from phone</button>
+      <span class="hint" id="syncMsg"></span>
+    </div>
+    <div class="tiles">
+      <div class="tile"><small>Spent</small><b id="mSpent">–</b></div>
+      <div class="tile"><small>Received</small><b id="mRecv" class="credit">–</b></div>
+      <div class="tile"><small>Payments</small><b id="mCount">–</b></div>
+      <div class="tile"><small>Monthly budget</small><b id="mBudget">–</b><div class="bar" id="mBar"><i></i></div></div>
+    </div>
+    <div class="grid" style="margin-top:16px">
+      <div class="card"><h2>By category</h2><div id="mCats"></div></div>
+      <div class="card"><h2>Last 30 days</h2><div class="spark" id="mSpark"></div><div class="hint" id="mSparkHint"></div></div>
+      <div class="card"><h2>Top merchants</h2><div id="mMerch"></div>
+        <div class="row" style="margin-top:12px"><input id="budgetIn" type="number" min="0" placeholder="Monthly budget ₹" aria-label="Monthly budget" style="max-width:180px"><button class="btn" id="budgetBtn">Set budget</button></div></div>
+    </div>
+    <div class="card" style="margin-top:16px"><h2>Recent transactions</h2><div class="scroll"><table id="mTx"></table></div>
+      <p class="hint">Read-only: JARVIS parses your bank, UPI and card SMS on this PC. Nothing is paid, moved or uploaded.</p></div>
+  </section>
+</main>
+<dialog id="viewer"><img id="viewImg" alt="Sentry snapshot"></dialog>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const api = async (method, url, body) => {
+  const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.detail || r.statusText);
+  return j;
+};
+const inr = (n) => "₹" + Math.round(n || 0).toLocaleString("en-IN");
+
+// tabs
+document.querySelectorAll("header .tabs button").forEach((b) => b.onclick = () => {
+  document.querySelectorAll("header .tabs button").forEach((x) => x.setAttribute("aria-selected", x === b));
+  document.querySelectorAll("[role=tabpanel]").forEach((p) => (p.hidden = p.id !== b.dataset.tab));
+  history.replaceState(null, "", "#" + b.dataset.tab);
+  ({ protocols: loadProtocols, security: loadSecurity, money: loadMoney })[b.dataset.tab]();
+});
+
+// ---- protocols
+let ws = null, running = false;
+function connect() {
+  ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onclose = () => setTimeout(connect, 2000);
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data), log = $("protoLog");
+    if (!running) return;
+    if (m.type === "delta") log.lastChild.textContent += m.text || "";
+    if (m.type === "activity" && m.item) { const d = document.createElement("div"); d.className = "t"; d.textContent = "▸ " + m.item.text; log.insertBefore(d, log.lastChild); }
+    if (m.type === "approval") { const d = document.createElement("div"); d.className = "t"; d.textContent = "⚠ Waiting for your approval in the Command Center"; log.insertBefore(d, log.lastChild); }
+    if (m.type === "error") log.lastChild.textContent += "\n" + (m.text || "Error");
+    if (m.type === "done") { running = false; document.querySelectorAll("[data-run]").forEach((b) => (b.disabled = false)); }
+  };
+}
+connect();
+function runProtocol(name) {
+  if (!ws || ws.readyState !== 1) { $("protoLog").textContent = "Not connected to JARVIS yet, try again in a second."; return; }
+  running = true;
+  document.querySelectorAll("[data-run]").forEach((b) => (b.disabled = true));
+  $("protoLog").innerHTML = `<div class="t">Initiating ${esc(name)} Protocol…</div><div></div>`;
+  ws.send(JSON.stringify({ type: "ask", text: `Initiate the ${name} protocol.` }));
+}
+async function loadProtocols() {
+  const { protocols } = await api("GET", "/api/protocols");
+  $("protoGrid").innerHTML = protocols.map((p) => `
+    <div class="card proto">
+      <h3>${esc(p.name)}<span>PROTOCOL</span></h3>
+      <ol>${p.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>
+      <div class="row"><button class="btn primary" data-run="${esc(p.name)}">Initiate</button>
+        <button class="btn" data-edit="${esc(p.id)}">Edit</button>
+        <button class="btn" data-del="${esc(p.id)}" aria-label="Delete ${esc(p.name)}">Delete</button>
+        <span class="meta">${p.runs ? `run ${p.runs}×` : ""}</span></div>
+    </div>`).join("") || `<div class="empty">No protocols yet.</div>`;
+  window._protos = protocols;
+}
+$("protoGrid").addEventListener("click", async (e) => {
+  const r = e.target.closest("[data-run]"), ed = e.target.closest("[data-edit]"), del = e.target.closest("[data-del]");
+  if (r) runProtocol(r.dataset.run);
+  if (ed) { const p = _protos.find((x) => x.id === ed.dataset.edit); $("pName").value = p.name; $("pSteps").value = p.steps.join("\n"); $("pName").focus(); }
+  if (del) { await api("DELETE", `/api/protocols/${del.dataset.del}`); loadProtocols(); }
+});
+$("pSave").onclick = async () => {
+  const steps = $("pSteps").value.split("\n").map((s) => s.trim()).filter(Boolean);
+  try { const r = await api("POST", "/api/protocols", { name: $("pName").value, steps }); $("pMsg").textContent = r.message; $("pName").value = $("pSteps").value = ""; loadProtocols(); }
+  catch (e) { $("pMsg").textContent = e.message; }
+};
+
+// ---- security
+let lastSec = null;
+async function loadSecurity() {
+  const s = await api("GET", "/api/sentry");
+  lastSec = s;
+  const armed = s.on && s.mode === "sentry", guard = s.on && s.mode === "guardian", pres = s.on && s.mode === "presence";
+  $("shield").className = "shield" + (armed ? " on" : guard || pres ? " presence" : "");
+  $("secState").textContent = armed ? (Date.now() / 1000 < s.armed_at ? "Arming…" : "SENTRY ARMED")
+    : guard ? (s.away ? "GUARDIAN · ARMED (you're away)" : "GUARDIAN · watching your back") : pres ? "Presence lock on" : "Off";
+  const owner = s.faces.some((f) => f.name === "owner");
+  $("secSub").textContent = s.error ? "Camera: " + s.error : !owner ? "Tip: learn your face below so JARVIS knows you from strangers."
+    : armed ? "Strangers will be challenged and filmed" : guard ? `Arms ${s.presence_away}s after you leave` : "Face-aware webcam guard";
+  $("guardBtn").disabled = guard; $("armBtn").disabled = armed; $("presBtn").disabled = pres; $("offBtn").disabled = !s.on;
+  $("sVoice").checked = s.sentry_voice; $("sLock").checked = s.presence_lock; $("sAlarm").checked = s.sentry_alarm; $("sDisarm").checked = s.auto_disarm;
+  if (document.activeElement !== $("sAway")) $("sAway").value = s.presence_away;
+  $("faces").innerHTML = s.faces.map((f) => `<div class="face${f.name === "owner" ? " owner" : ""}">
+      ${f.thumb ? `<img class="ph" src="/api/faces/${encodeURIComponent(f.name)}.jpg?${encodeURIComponent(f.added)}" alt="">` : `<div class="ph">👤</div>`}
+      <b>${esc(f.label)}</b><small>${f.samples} views</small>
+      <button class="x" data-forget="${esc(f.name)}" aria-label="Forget ${esc(f.label)}">×</button></div>`).join("")
+    || `<div class="hint">No faces yet. Type <b>me</b> and press Learn face, so your face disarms sentry and strangers stand out.</div>`;
+  $("evCount").textContent = s.events.length ? `${s.events.length} event${s.events.length > 1 ? "s" : ""}` : "";
+  const label = { intruder: "STRANGER", visitor: "VISITOR", owner: "YOU", motion: "MOTION", watcher: "SHOULDER-SURFER" };
+  $("shots").innerHTML = s.events.length ? s.events.map((e) => `
+    <div class="shot">${e.clip ? `<video src="/api/sentry/snap/${encodeURIComponent(e.clip)}" poster="/api/sentry/snap/${encodeURIComponent(e.file)}" controls preload="none"></video>`
+      : `<img loading="lazy" src="/api/sentry/snap/${encodeURIComponent(e.file)}" alt="Snapshot ${esc(e.time)}">`}
+      <div><span class="kind k-${esc(e.kind || "motion")}">${label[e.kind] || "MOTION"}${e.name ? " · " + esc(e.name.replace(/_/g, " ").toUpperCase()) : ""}</span>
+        ${esc(e.time.replace("T", " ").slice(5))}${e.threat && e.threat !== "none" ? ` · <b>${esc(e.threat)} threat</b>` : ""}</div>
+      ${e.desc ? `<div class="desc">${esc(e.desc)}</div>` : ""}</div>`).join("")
+    : `<div class="empty">Nothing recorded yet.</div>`;
+}
+let liveTimer = null;
+function liveTick() {
+  const on = lastSec?.on && !$("security").hidden;
+  $("camOff").hidden = !!on; $("liveImg").hidden = !on;
+  if (on) { const img = new Image(); img.onload = () => ($("liveImg").src = img.src); img.onerror = () => {}; img.src = "/api/sentry/live?t=" + Date.now(); }
+}
+setInterval(liveTick, 700);
+const setMode = async (mode) => { $("secSub").textContent = "Starting camera…"; try { await api("POST", "/api/sentry", { mode }); } catch (e) { $("secSub").textContent = e.message; } setTimeout(loadSecurity, 1500); };
+$("guardBtn").onclick = () => setMode("guardian");
+$("armBtn").onclick = () => setMode("sentry");
+$("presBtn").onclick = () => setMode("presence");
+$("offBtn").onclick = () => setMode("off");
+$("clearEv").onclick = async () => { await api("DELETE", "/api/sentry/events"); loadSecurity(); };
+$("shots").addEventListener("click", (e) => { if (e.target.tagName === "IMG") { $("viewImg").src = e.target.src; $("viewer").showModal(); } });
+$("viewer").onclick = () => $("viewer").close();
+$("faces").addEventListener("click", async (e) => { const b = e.target.closest("[data-forget]"); if (b) { await api("DELETE", `/api/faces/${encodeURIComponent(b.dataset.forget)}`); loadSecurity(); } });
+$("faceBtn").onclick = async () => {
+  const name = $("faceName").value.trim() || "me";
+  $("faceBtn").disabled = true; $("faceMsg").textContent = "Look at the camera and slowly turn your head left and right…";
+  try { const r = await api("POST", "/api/faces/enroll", { name }); $("faceMsg").textContent = r.message; $("faceName").value = ""; }
+  catch (e) { $("faceMsg").textContent = e.message; }
+  $("faceBtn").disabled = false; loadSecurity();
+};
+const setOpt = (id, key) => ($(id).onchange = (e) => api("POST", "/api/settings", { [key]: e.target.checked }));
+setOpt("sVoice", "sentry_voice"); setOpt("sLock", "presence_lock"); setOpt("sAlarm", "sentry_alarm"); setOpt("sDisarm", "auto_disarm");
+$("sAway").onchange = (e) => api("POST", "/api/settings", { presence_away: Math.max(15, Math.min(1800, parseInt(e.target.value) || 60)) });
+
+// ---- money
+let period = "month";
+async function loadMoney() {
+  const m = await api("GET", `/api/money?period=${period}`);
+  $("mSpent").textContent = inr(m.spent); $("mRecv").textContent = inr(m.received); $("mCount").textContent = m.count;
+  $("mBudget").textContent = m.budget ? `${m.budget_pct}%` : "Not set";
+  const bar = $("mBar"); bar.className = "bar" + (m.budget_pct >= 100 ? " bad" : m.budget_pct >= 80 ? " warn" : "");
+  bar.firstChild.style.width = Math.min(100, m.budget_pct || 0) + "%";
+  bar.title = m.budget ? `${inr(m.month_spent)} of ${inr(m.budget)} this month` : "";
+  const max = Math.max(1, ...m.categories.map((c) => c[1]));
+  $("mCats").innerHTML = m.categories.map(([k, v]) => `<div class="cat"><span>${esc(k)}</span><div class="bar"><i style="width:${v / max * 100}%"></i></div><span>${inr(v)}</span></div>`).join("") || `<div class="empty">No spending in this period.</div>`;
+  const dmax = Math.max(1, ...m.daily.map((d) => d[1]));
+  $("mSpark").innerHTML = m.daily.map(([d, v]) => `<i style="height:${v / dmax * 100}%" title="${d}: ${inr(v)}"></i>`).join("");
+  $("mSparkHint").textContent = `Peak day ${inr(dmax === 1 ? 0 : dmax)}`;
+  $("mMerch").innerHTML = m.merchants.map(([k, v]) => `<div class="cat"><span title="${esc(k)}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(k)}</span><span></span><span>${inr(v)}</span></div>`).join("") || `<div class="hint">—</div>`;
+  $("mTx").innerHTML = m.recent.map((t) => `<tr><td>${esc(t.date.replace("T", " "))}</td><td>${esc(t.merchant)}</td><td class="hint">${esc(t.category)} · ${esc(t.bank)}</td>
+    <td class="amt ${t.kind === "credit" ? "credit" : ""}">${t.kind === "credit" ? "+" : "−"}${inr(t.amount)}</td></tr>`).join("")
+    || `<tr><td class="empty">No transactions yet. Connect your phone (Command Center → Settings) and press Sync.</td></tr>`;
+  $("syncMsg").textContent = (m.phone ? "Phone connected" : "Phone not connected") + (m.synced ? ` · synced ${m.synced.replace("T", " ")}` : "");
+  $("syncBtn").disabled = !m.phone;
+  if (document.activeElement !== $("budgetIn") && m.budget) $("budgetIn").value = m.budget;
+}
+$("period").addEventListener("click", (e) => { const b = e.target.closest("[data-p]"); if (!b) return; period = b.dataset.p;
+  document.querySelectorAll("#period button").forEach((x) => x.setAttribute("aria-selected", x === b)); loadMoney(); });
+$("syncBtn").onclick = async () => { $("syncMsg").textContent = "Reading texts…"; try { $("syncMsg").textContent = (await api("POST", "/api/money/sync")).message; } catch (e) { $("syncMsg").textContent = e.message; } loadMoney(); };
+$("budgetBtn").onclick = async () => { await api("POST", "/api/money/budget", { amount: parseInt($("budgetIn").value) || 0 }); loadMoney(); };
+
+const start = (location.hash || "#protocols").slice(1);
+document.querySelector(`header [data-tab="${start}"]`)?.click() || loadProtocols();
+setInterval(() => { if (!$("security").hidden) loadSecurity(); }, 4000);
+</script>
+</body>
+</html>

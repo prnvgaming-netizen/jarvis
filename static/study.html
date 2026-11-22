@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JARVIS Study</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='5' y='8' width='22' height='16' rx='3' fill='none' stroke='%2300e5ff' stroke-width='3'/></svg>">
+<style>
+  :root { --bg: #050b12; --panel: #0b1621; --line: #16314a; --text: #dcefff; --dim: #7f9bb3; --c: #00d8f0; --ok: #3ddc97;
+    --hard: #f5b942; --bad: #ff5d73; --easy: #7aa8ff; }
+  :root[data-theme="light"] { --bg: #f3f7fb; --panel: #fff; --line: #d3e0ec; --text: #0e2233; --dim: #557086; --c: #007f99; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 14px 24px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 18px; letter-spacing: .2em; color: var(--c); font-weight: 600; }
+  header nav { margin-left: auto; display: flex; gap: 8px; }
+  a, button { font: inherit; }
+  .btn { background: transparent; color: var(--text); border: 1px solid var(--line); padding: 7px 14px; border-radius: 8px; cursor: pointer; text-decoration: none; font-size: 13px; }
+  .btn:hover { border-color: var(--c); }
+  .btn.primary { background: var(--c); color: #001018; border-color: var(--c); font-weight: 600; }
+  .btn:focus-visible, textarea:focus-visible, input:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+  main { display: grid; grid-template-columns: 320px 1fr; gap: 20px; padding: 20px 24px; max-width: 1280px; margin: 0 auto; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 13px; letter-spacing: .15em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+  .side { display: flex; flex-direction: column; gap: 16px; }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .tile { text-align: center; padding: 8px 4px; border: 1px solid var(--line); border-radius: 8px; }
+  .tile b { display: block; font-size: 22px; color: var(--c); font-variant-numeric: tabular-nums; }
+  .tile span { font-size: 11px; color: var(--dim); }
+  .deck { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 8px; cursor: pointer; border: 1px solid transparent; }
+  .deck:hover, .deck.sel { border-color: var(--line); background: rgba(0,216,240,.05); }
+  .deck .n { flex: 1; min-width: 0; }
+  .deck .n b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .deck .n small { color: var(--dim); }
+  .due { background: var(--c); color: #001018; border-radius: 999px; padding: 0 9px; font-size: 12px; font-weight: 700; }
+  .due.zero { background: transparent; color: var(--dim); border: 1px solid var(--line); }
+  .prog { height: 4px; background: var(--line); border-radius: 2px; margin-top: 4px; overflow: hidden; display: flex; }
+  .prog i { display: block; height: 100%; }
+  .x { background: none; border: 0; color: var(--dim); cursor: pointer; font-size: 16px; padding: 2px 6px; }
+  .x:hover { color: var(--bad); }
+  .review { min-height: 380px; display: flex; flex-direction: column; }
+  .flash { flex: 1; perspective: 1200px; margin: 12px 0; cursor: pointer; min-height: 240px; }
+  .flash .inner { position: relative; width: 100%; height: 100%; min-height: 240px; transition: transform .5s; transform-style: preserve-3d; }
+  .flash.flip .inner { transform: rotateY(180deg); }
+  .face { position: absolute; inset: 0; backface-visibility: hidden; border: 1px solid var(--line); border-radius: 14px; padding: 28px;
+    display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; font-size: 22px;
+    background: radial-gradient(circle at 30% 20%, rgba(0,216,240,.08), transparent 60%), var(--panel); white-space: pre-wrap; overflow: auto; }
+  .face small { position: absolute; top: 12px; left: 16px; font-size: 11px; letter-spacing: .15em; color: var(--dim); text-transform: uppercase; }
+  .face.back { transform: rotateY(180deg); color: var(--ok); }
+  .grades { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .grades button { padding: 12px; border-radius: 10px; border: 1px solid; background: transparent; cursor: pointer; font-weight: 600; }
+  .grades [data-g=again] { color: var(--bad); border-color: var(--bad); }
+  .grades [data-g=hard] { color: var(--hard); border-color: var(--hard); }
+  .grades [data-g=good] { color: var(--ok); border-color: var(--ok); }
+  .grades [data-g=easy] { color: var(--easy); border-color: var(--easy); }
+  .grades button:hover { background: rgba(255,255,255,.05); }
+  .grades kbd { display: block; font-size: 11px; opacity: .7; font-weight: 400; }
+  .empty { text-align: center; color: var(--dim); padding: 50px 10px; }
+  .empty b { display: block; font-size: 20px; color: var(--text); margin-bottom: 6px; }
+  textarea, input { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 13px; }
+  textarea { min-height: 110px; resize: vertical; font-family: Consolas, monospace; }
+  .row { display: flex; gap: 8px; margin-top: 8px; align-items: center; flex-wrap: wrap; }
+  .timer { font-size: 44px; font-weight: 200; text-align: center; color: var(--hard); font-variant-numeric: tabular-nums; }
+  .chart { display: flex; gap: 6px; align-items: flex-end; height: 90px; margin-top: 8px; }
+  .chart div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; height: 100%; justify-content: flex-end; }
+  .chart i { display: block; width: 100%; background: var(--c); border-radius: 3px 3px 0 0; min-height: 2px; }
+  .chart span { font-size: 10px; color: var(--dim); }
+  .hint { font-size: 12.5px; color: var(--dim); }
+  .hint q { color: var(--text); }
+  @media (max-width: 820px) { main { grid-template-columns: 1fr; padding: 16px; } header { padding: 12px 16px; } .face { font-size: 18px; padding: 20px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>STUDY</h1>
+  <span class="hint" id="streak"></span>
+  <nav><a class="btn" href="/hud">HUD</a><a class="btn" href="/crt">CRT trainer</a><a class="btn" href="/">Command center</a></nav>
+</header>
+<main>
+  <div class="side">
+    <section class="card">
+      <h2>Today</h2>
+      <div class="tiles">
+        <div class="tile"><b id="t-due">0</b><span>due</span></div>
+        <div class="tile"><b id="t-rev">0</b><span>reviewed</span></div>
+        <div class="tile"><b id="t-focus">0</b><span>focus min</span></div>
+      </div>
+      <div class="chart" id="week" aria-label="Focus minutes this week"></div>
+    </section>
+    <section class="card">
+      <h2>Decks</h2>
+      <div id="decks"></div>
+    </section>
+    <section class="card">
+      <h2>Focus timer</h2>
+      <div class="timer" id="timer">25:00</div>
+      <div class="row">
+        <input id="f-label" placeholder="Working on…" aria-label="What are you working on">
+      </div>
+      <div class="row">
+        <button class="btn primary" id="f-start">Start 25 / 5</button>
+        <button class="btn" id="f-long">4 rounds</button>
+        <button class="btn" id="f-stop">Stop</button>
+      </div>
+      <p class="hint">JARVIS says out loud when each round and break ends.</p>
+    </section>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:20px;min-width:0">
+    <section class="card review" id="review"></section>
+    <section class="card">
+      <h2>Add cards</h2>
+      <p class="hint">Fastest way: say <q>Hey JARVIS, make flashcards from my DBMS notes PDF</q>, or for any topic. Or type them below,
+        one per line as <code>question :: answer</code>.</p>
+      <div class="row"><input id="a-deck" placeholder="Deck name, e.g. Python CRT" aria-label="Deck name"></div>
+      <textarea id="a-cards" placeholder="What does len('hello') return? :: 5&#10;Which keyword defines a function? :: def" aria-label="Cards"></textarea>
+      <div class="row"><button class="btn primary" id="a-add">Add cards</button><span class="hint" id="a-msg"></span></div>
+    </section>
+  </div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let deck = "", queue = [], flipped = false, summary = null;
+
+async function load() {
+  summary = await (await fetch("/api/study")).json();
+  const due = summary.decks.reduce((a, d) => a + d.due, 0);
+  $("t-due").textContent = due; $("t-rev").textContent = summary.reviews_today; $("t-focus").textContent = summary.focus_today;
+  $("streak").textContent = summary.streak ? `🔥 ${summary.streak}-day streak` : "";
+  const max = Math.max(25, ...summary.week.map((w) => w.focus));
+  $("week").innerHTML = summary.week.map((w) => `<div title="${w.focus} min, ${w.reviews} reviews"><i style="height:${w.focus / max * 75}%"></i>` +
+    `<span>${new Date(w.day).toLocaleDateString("en-GB", { weekday: "narrow" })}</span></div>`).join("");
+  $("decks").innerHTML = (summary.decks.length ? `<div class="deck ${deck ? "" : "sel"}" data-d=""><div class="n"><b>All decks</b><small>${summary.decks.reduce((a, d) => a + d.cards, 0)} cards</small></div><span class="due ${due ? "" : "zero"}">${due}</span></div>` : "") +
+    summary.decks.map((d) => `<div class="deck ${deck === d.name ? "sel" : ""}" data-d="${esc(d.name)}"><div class="n"><b>${esc(d.name)}</b>` +
+      `<small>${d.cards} cards · ${d.mastered} mastered</small><div class="prog"><i style="width:${d.mastered / d.cards * 100}%;background:var(--ok)"></i>` +
+      `<i style="width:${d.learning / d.cards * 100}%;background:var(--hard)"></i></div></div><span class="due ${d.due ? "" : "zero"}">${d.due}</span>` +
+      `<button class="x" title="Delete deck" aria-label="Delete deck ${esc(d.name)}" data-del="${esc(d.name)}">×</button></div>`).join("") ||
+    `<p class="hint">No decks yet.</p>`;
+  if (!$("a-deck").value && summary.decks[0]) $("a-deck").value = deck || summary.decks[0].name;
+}
+
+async function loadQueue() {
+  const r = await fetch("/api/study/due?limit=100&deck=" + encodeURIComponent(deck));
+  queue = r.ok ? (await r.json()).cards : []; flipped = false; render();
+}
+
+function render() {
+  const el = $("review");
+  if (!queue.length) {
+    el.innerHTML = `<h2>Review</h2><div class="empty"><b>${summary && summary.decks.length ? "All caught up ✓" : "No flashcards yet"}</b>` +
+      (summary && summary.decks.length ? "Nothing due. Come back tomorrow, or add more cards." : "Ask JARVIS to make some from your notes, a PDF or any topic.") + "</div>";
+    return;
+  }
+  const c = queue[0];
+  el.innerHTML = `<h2>Review · ${queue.length} left · ${esc(c.deck)}</h2>
+    <div class="flash ${flipped ? "flip" : ""}" id="flash" role="button" tabindex="0" aria-label="Flip card">
+      <div class="inner"><div class="face"><small>Question</small>${esc(c.q)}</div><div class="face back"><small>Answer</small>${esc(c.a)}</div></div></div>
+    ${flipped ? `<div class="grades">${["again", "hard", "good", "easy"].map((g, i) => `<button data-g="${g}">${g[0].toUpperCase() + g.slice(1)}<kbd>${i + 1}</kbd></button>`).join("")}</div>`
+              : `<button class="btn primary" id="show" style="padding:12px">Show answer <span class="hint">(space)</span></button>`}`;
+}
+
+async function grade(g) {
+  const c = queue.shift();
+  const r = await fetch("/api/study/grade", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: c.id, grade: g }) });
+  if (g === "again" && r.ok) queue.splice(Math.min(3, queue.length), 0, c);  // see it again soon
+  flipped = false; render(); load();
+}
+
+document.addEventListener("click", async (e) => {
+  const t = e.target.closest("[data-g],[data-d],[data-del],#show,#flash");
+  if (!t) return;
+  if (t.dataset.del !== undefined) {
+    e.stopPropagation();
+    if (!confirm(`Delete the deck “${t.dataset.del}” and all its cards?`)) return;
+    await fetch("/api/study/decks/" + encodeURIComponent(t.dataset.del), { method: "DELETE" });
+    if (deck === t.dataset.del) deck = "";
+    await load(); loadQueue();
+  } else if (t.dataset.g) grade(t.dataset.g);
+  else if (t.dataset.d !== undefined) { deck = t.dataset.d; await load(); loadQueue(); }
+  else { flipped = !flipped; render(); }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.target.matches("input,textarea") || !queue.length) return;
+  if (e.code === "Space") { e.preventDefault(); flipped = !flipped; render(); }
+  else if (flipped && "1234".includes(e.key)) grade(["again", "hard", "good", "easy"][+e.key - 1]);
+});
+
+$("a-add").onclick = async () => {
+  const cards = $("a-cards").value.split("\n").map((l) => l.split("::")).filter((p) => p.length >= 2 && p[0].trim() && p[1].trim())
+    .map(([q, ...a]) => ({ q: q.trim(), a: a.join("::").trim() }));
+  if (!cards.length) { $("a-msg").textContent = "Write at least one line as question :: answer"; return; }
+  const r = await (await fetch("/api/study/cards", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ deck: $("a-deck").value.trim() || "General", cards }) })).json();
+  $("a-msg").textContent = `Added ${r.added} card(s).`; $("a-cards").value = ""; await load(); loadQueue();
+};
+
+// focus timer
+let fLeft = 0, fPhase = "idle";
+async function focusPoll() {
+  try { const d = await (await fetch("/api/hud")).json(); fPhase = d.focus.phase; fLeft = d.focus.left; } catch {}
+}
+const startFocus = (rounds) => fetch("/api/focus", { method: "POST", headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ minutes: 25, break: 5, rounds, label: $("f-label").value.trim() || "Study" }) }).then(focusPoll);
+$("f-start").onclick = () => startFocus(1);
+$("f-long").onclick = () => startFocus(4);
+$("f-stop").onclick = () => fetch("/api/focus", { method: "POST", headers: { "Content-Type": "application/json" }, body: '{"action":"stop"}' }).then(focusPoll);
+setInterval(() => {
+  if (fPhase !== "idle") fLeft = Math.max(0, fLeft - 1);
+  $("timer").textContent = fPhase === "idle" ? "25:00" : `${String(Math.floor(fLeft / 60)).padStart(2, "0")}:${String(fLeft % 60).padStart(2, "0")}`;
+  $("timer").style.color = fPhase === "break" ? "var(--ok)" : "var(--hard)";
+}, 1000);
+setInterval(focusPoll, 10000);
+
+load().then(loadQueue); focusPoll();
+</script>
+</body>
+</html>

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>JARVIS Lens</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='9' fill='none' stroke='%2300e5ff' stroke-width='3'/><circle cx='16' cy='16' r='3' fill='%2300e5ff'/></svg>">
+<style>
+  :root { --bg: #000; --panel: rgba(4, 18, 28, .82); --line: #16314a; --text: #e2f6ff; --dim: #86a6bd; --c: #00e5ff; --ok: #3ddc97; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 15px/1.45 "Segoe UI", system-ui, sans-serif; }
+  video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .frame { position: fixed; inset: 8%; border: 1px solid rgba(0, 229, 255, .35); border-radius: 18px; pointer-events: none; }
+  .frame::before, .frame::after { content: ""; position: absolute; width: 28px; height: 28px; border: 3px solid var(--c); }
+  .frame::before { top: -2px; left: -2px; border-right: 0; border-bottom: 0; border-radius: 16px 0 0 0; }
+  .frame::after { bottom: -2px; right: -2px; border-left: 0; border-top: 0; border-radius: 0 0 16px 0; }
+  .scan .frame { animation: glow 1s infinite alternate; } @keyframes glow { to { border-color: var(--c); box-shadow: 0 0 30px rgba(0,229,255,.4) inset; } }
+  #top { position: fixed; top: 12px; left: 12px; right: 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  #top a, .btn { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 99px; padding: 6px 13px; font: inherit; font-size: 13px; cursor: pointer; text-decoration: none; }
+  .btn.on { border-color: var(--c); color: var(--c); }
+  .btn.primary { background: var(--c); color: #001018; border-color: var(--c); font-weight: 600; }
+  #modes { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
+  #panel { position: fixed; left: 12px; right: 12px; bottom: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px; backdrop-filter: blur(6px); max-height: 46vh; display: flex; flex-direction: column; gap: 8px; }
+  #say { font-size: 17px; } #detail { white-space: pre-wrap; font-size: 13.5px; color: var(--dim); overflow: auto; }
+  .row { display: flex; gap: 8px; } .row input { flex: 1; background: transparent; border: 1px solid var(--line); color: var(--text); border-radius: 99px; padding: 8px 14px; font: inherit; min-width: 0; }
+  #msg { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 20px; color: var(--dim); }
+  :focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<div id="msg">Starting camera…</div>
+<video id="v" autoplay playsinline muted></video>
+<div class="frame"></div>
+<div id="top"><a href="/lab">‹ Lab</a><button class="btn" id="flip">Flip camera</button><button class="btn" id="voice">🔊 on</button>
+  <div id="modes"><button class="btn on" data-m="describe">Describe</button><button class="btn" data-m="narrate">Live</button><button class="btn" data-m="solve">Solve</button><button class="btn" data-m="read">Read</button></div></div>
+<div id="panel"><div id="say">Point the camera and tap <b>Look</b> — or ask a question about what it sees.</div><div id="detail"></div>
+  <div class="row"><input id="q" placeholder="Ask: what's wrong with this circuit? / is this ripe?"><button class="btn primary" id="look">Look</button></div></div>
+<canvas id="c" hidden></canvas>
+<script>
+const $ = (id) => document.getElementById(id);
+let mode = "describe", facing = "environment", stream = null, live = null, last = "", speakOn = true, busy = false;
+async function cam() {
+  if (!window.isSecureContext) { $("msg").textContent = "The camera needs a secure connection. Open the Lens link from the Lab page (Satellites)."; return; }
+  try {
+    if (stream) stream.getTracks().forEach((t) => t.stop());
+    stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: facing, width: {ideal: 1280}, height: {ideal: 960}}, audio: false});
+    $("v").srcObject = stream; $("msg").textContent = "";
+  } catch (e) { $("msg").textContent = "Camera unavailable: " + e.message; }
+}
+function snap() {
+  const v = $("v"), c = $("c"), s = Math.min(1, 1024 / Math.max(v.videoWidth, v.videoHeight || 1));
+  c.width = Math.round(v.videoWidth * s); c.height = Math.round(v.videoHeight * s);
+  c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.75);
+}
+function speak(t) {
+  if (!speakOn || !t) return;
+  const a = new Audio("/tts?text=" + encodeURIComponent(t.slice(0, 600)));
+  a.play().catch(() => { const u = new SpeechSynthesisUtterance(t); speechSynthesis.speak(u); });
+}
+async function look(m = mode) {
+  if (busy || !$("v").videoWidth) return;
+  busy = true; document.body.classList.add("scan");
+  if (m !== "narrate") { $("say").textContent = "Looking…"; $("detail").textContent = ""; }
+  try {
+    const r = await fetch("/api/lens", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({image: snap(), mode: m, question: $("q").value.trim(), last})});
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.detail || r.statusText);
+    if (!j.same) {
+      last = j.say; $("say").textContent = j.say;
+      $("detail").textContent = j.detail && j.detail !== j.say ? j.detail.slice(j.say.length).trim() : "";
+      speak(j.say);
+    }
+  } catch (e) { $("say").textContent = "⚠ " + e.message; }
+  busy = false; document.body.classList.remove("scan");
+}
+$("modes").onclick = (e) => {
+  const b = e.target.closest("[data-m]"); if (!b) return;
+  mode = b.dataset.m; document.querySelectorAll("[data-m]").forEach((x) => x.classList.toggle("on", x === b));
+  clearInterval(live); live = null; last = "";
+  $("look").textContent = mode === "narrate" ? "Start live" : "Look";
+};
+$("look").onclick = () => {
+  if (mode === "narrate") {
+    if (live) { clearInterval(live); live = null; $("look").textContent = "Start live"; return; }
+    look("narrate"); live = setInterval(() => look("narrate"), 6000); $("look").textContent = "Stop live"; return;
+  }
+  look();
+};
+$("q").onkeydown = (e) => { if (e.key === "Enter") look(); };
+$("flip").onclick = () => { facing = facing === "environment" ? "user" : "environment"; cam(); };
+$("voice").onclick = () => { speakOn = !speakOn; $("voice").textContent = speakOn ? "🔊 on" : "🔇 off"; $("voice").classList.toggle("on", !speakOn); };
+cam();
+</script>
+</body>
+</html>

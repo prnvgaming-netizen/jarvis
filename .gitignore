@@ -1,0 +1,17 @@
+# Personal data: memories, chats, notes, faces, phone, settings. Never commit.
+data/
+brain/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Big models (downloaded on first run / by download_models.py)
+models/whisper/
+models/kokoro/
+
+# Logs and local leftovers
+*.log
+static/index.backup-before-fx.html
+*.bak

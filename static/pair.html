@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JARVIS · Pair your phone</title>
+<style>
+  :root { --bg: #03090f; --panel: #0a1520; --line: #17324a; --text: #dcefff; --dim: #7f9bb3; --c: #00d2ff; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 "Segoe UI", system-ui, sans-serif; display: grid; place-items: center; min-height: 100vh; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 28px 32px; max-width: 760px; display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: center; }
+  h1 { margin: 0 0 6px; font-size: 22px; letter-spacing: .2em; color: var(--c); }
+  #qr { background: #fff; padding: 14px; border-radius: 14px; }
+  ol { padding-left: 20px; margin: 10px 0; } li { margin: 6px 0; }
+  .url { font-family: Consolas, monospace; font-size: 12px; color: var(--dim); word-break: break-all; margin-top: 10px; }
+  .err { color: #ff5d73; }
+  @media (max-width: 640px) { .card { grid-template-columns: 1fr; margin: 16px; } }
+</style>
+</head>
+<body>
+<div class="card">
+  <div id="qr"></div>
+  <div>
+    <h1>JARVIS ON YOUR PHONE</h1>
+    <div>The brain stays on this PC; your phone becomes part of it.</div>
+    <ol>
+      <li>Phone on the <b>same Wi-Fi</b> as this PC.</li>
+      <li>Scan the code with the phone camera and open the link in <b>Chrome</b>.</li>
+      <li>Chrome warns about the certificate once (it's JARVIS's own): tap <b>Advanced → Proceed</b>.</li>
+      <li>Allow the microphone, then <b>⋮ → Add to Home screen</b>. JARVIS is now an app on your phone.</li>
+    </ol>
+    <div class="url" id="url">Starting secure access…</div>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+(async () => {
+  const r = await fetch("/api/pair"); const d = await r.json();
+  if (!d.app_url) { document.getElementById("url").innerHTML = `<span class="err">Couldn't start secure access: ${d.error || "unknown error"}</span>`; return; }
+  new QRCode(document.getElementById("qr"), { text: d.app_url, width: 260, height: 260, correctLevel: QRCode.CorrectLevel.M });
+  document.getElementById("url").textContent = d.app_url.replace(/t=.*/, "t=•••• (pairing key)");
+})();
+</script>
+</body>
+</html>

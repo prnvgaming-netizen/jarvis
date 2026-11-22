@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JARVIS Life</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M5 17l7 7L27 8' fill='none' stroke='%2300e5ff' stroke-width='4'/></svg>">
+<style>
+  :root { --bg: #050b12; --panel: #0b1621; --line: #16314a; --text: #dcefff; --dim: #7f9bb3; --c: #00d8f0; --ok: #3ddc97; --warn: #f5b942; --bad: #ff5d73; --vio: #a99bff; }
+  :root[data-theme="light"] { --bg: #f3f7fb; --panel: #fff; --line: #d3e0ec; --text: #0e2233; --dim: #557086; --c: #007f99; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 14px 24px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 18px; letter-spacing: .2em; color: var(--c); font-weight: 600; }
+  header nav { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  a, button, input { font: inherit; }
+  .btn { background: transparent; color: var(--text); border: 1px solid var(--line); padding: 7px 14px; border-radius: 8px; cursor: pointer; text-decoration: none; font-size: 13px; }
+  .btn:hover { border-color: var(--c); }
+  .btn.primary { background: var(--c); color: #001018; border-color: var(--c); font-weight: 600; }
+  .btn.sm { padding: 3px 10px; font-size: 12px; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+  main { padding: 20px 24px 40px; max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-width: 0; }
+  .card h2 { margin: 0; font-size: 13px; letter-spacing: .15em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+  .head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  .head .btn:first-of-type { margin-left: auto; }
+  input { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font-size: 14px; min-width: 0; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .hint { font-size: 12.5px; color: var(--dim); }
+  .task { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .task:last-child { border: 0; }
+  .task input[type=checkbox], .ms input[type=checkbox] { width: 17px; height: 17px; margin-top: 2px; accent-color: var(--ok); flex: none; }
+  .task span { flex: 1; } .task small { color: var(--dim); white-space: nowrap; }
+  .task.over small { color: var(--bad); }
+  .habit { display: grid; grid-template-columns: minmax(90px, 1fr) auto auto auto; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); }
+  .habit:last-child { border: 0; }
+  .habit b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dots { display: flex; gap: 3px; }
+  .dots i { width: 10px; height: 10px; border-radius: 3px; background: var(--line); }
+  .dots i.on { background: var(--ok); }
+  .streak { font-size: 12.5px; color: var(--warn); min-width: 46px; text-align: right; font-variant-numeric: tabular-nums; }
+  .chk { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--line); background: none; color: var(--dim); cursor: pointer; font-size: 16px; }
+  .chk.on { border-color: var(--ok); background: var(--ok); color: #001018; }
+  .missions { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+  .mission { display: flex; flex-direction: column; gap: 8px; }
+  .mtop { display: flex; gap: 14px; align-items: center; }
+  .ring { width: 64px; height: 64px; flex: none; }
+  .ring circle { fill: none; stroke-width: 7; }
+  .ring .bg { stroke: var(--line); } .ring .fg { stroke: var(--c); stroke-linecap: round; transition: stroke-dashoffset .6s; }
+  .ring text { fill: var(--text); font-size: 15px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+  .mission h3 { margin: 0; font-size: 17px; }
+  .chip { display: inline-block; font-size: 11px; letter-spacing: .08em; padding: 0 7px; border-radius: 999px; border: 1px solid; margin-right: 4px; text-transform: uppercase; }
+  .s-on { color: var(--ok); } .s-behind { color: var(--bad); } .s-complete { color: var(--c); }
+  .why { font-size: 13px; color: var(--dim); font-style: italic; }
+  .ms { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; padding: 3px 0; }
+  .ms span { flex: 1; } .ms small { color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .ms.done span { text-decoration: line-through; color: var(--dim); }
+  .ms.late small { color: var(--bad); }
+  .mail { display: grid; grid-template-columns: 86px 1fr; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+  .mail:last-child { border: 0; }
+  .cat { font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; padding: 1px 6px; border-radius: 4px; border: 1px solid; text-align: center; height: fit-content; }
+  .c-urgent { color: var(--bad); } .c-reply { color: var(--c); } .c-deadline { color: var(--warn); } .c-fyi { color: var(--dim); }
+  .mail b { display: block; } .mail .g { color: var(--dim); }
+  .mail .d { color: var(--ok); font-size: 12px; }
+  .log { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); white-space: pre-wrap; font-size: 14px; display: none; }
+  .log.on { display: block; }
+  .spin { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--c); border-radius: 50%; animation: r 1s linear infinite; vertical-align: -2px; margin-right: 6px; }
+  @keyframes r { to { transform: rotate(360deg); } }
+  .empty { color: var(--dim); font-size: 13.5px; padding: 10px 0; }
+  label.ck { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--dim); }
+  label.ck input { width: auto; }
+  @media (max-width: 900px) { .two { grid-template-columns: 1fr; } main { padding: 16px; } header { padding: 12px 16px; } .missions { grid-template-columns: 1fr; } .dots i { width: 8px; } }
+  @media (max-width: 480px) { .dots { display: none; } .habit { grid-template-columns: 1fr auto auto; } }
+  @media (prefers-reduced-motion: reduce) { .spin { animation: none; } .ring .fg { transition: none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>LIFE</h1>
+  <span class="hint" id="sub">Your chief of staff</span>
+  <nav>
+    <label class="ck"><input type="checkbox" id="optNudge"> Proactive nudges</label>
+    <label class="ck"><input type="checkbox" id="optInbox"> Inbox autopilot 08:30 · 17:30</label>
+    <a class="btn" href="/brain">Brain</a><a class="btn" href="/">Command center</a>
+  </nav>
+</header>
+<main>
+  <div class="two">
+    <section class="card">
+      <div class="head"><h2>Today</h2><button class="btn primary sm" id="planBtn">Plan my day</button></div>
+      <div id="today"></div>
+      <div class="log" id="planLog" aria-live="polite"></div>
+    </section>
+    <section class="card">
+      <div class="head"><h2>Habits</h2><span class="hint">last 14 days</span></div>
+      <div id="habits"></div>
+      <form class="row" id="habitF" style="margin-top:10px">
+        <input id="hName" placeholder="New habit, e.g. Gym, 3L water, Read 20 min" aria-label="Habit name" style="flex:1">
+        <input id="hTime" type="time" aria-label="Reminder time" title="Remind me at (optional)">
+        <button class="btn">Add</button>
+      </form>
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="head"><h2>Missions</h2><span class="hint">Big goals, planned into dated steps and tracked for you</span></div>
+    <form class="row" id="missionF">
+      <input id="mGoal" placeholder="e.g. Crack my OS mid exam · Finish SIH round 2 prototype · Learn Spring Boot" aria-label="Goal" style="flex:1;min-width:240px">
+      <input id="mDate" type="date" aria-label="Deadline">
+      <button class="btn primary" id="mBtn">Plan mission</button>
+    </form>
+    <div class="missions" id="missions" style="margin-top:14px"></div>
+  </section>
+
+  <section class="card">
+    <div class="head"><h2>Inbox autopilot</h2><span class="hint" id="inAt"></span>
+      <button class="btn sm" id="inBtn">Triage now</button>
+      <a class="btn sm" href="https://mail.google.com/mail/u/0/#drafts" target="_blank" rel="noopener">Open Gmail drafts</a></div>
+    <p class="hint" style="margin-top:0">Reads your mail, turns deadlines into tasks and writes reply <b>drafts</b>. It never sends, deletes or labels anything: you review and hit send.</p>
+    <div id="inSum"></div>
+    <div id="inbox"></div>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const api = async (method, url, body) => {
+  const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.detail || r.statusText);
+  return j;
+};
+const todayIso = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const fmtDue = (d) => { if (!d) return ""; const day = d.slice(0, 10); const t = d.length > 10 ? " " + d.slice(11, 16) : "";
+  return (day === todayIso ? "today" : new Date(day).toLocaleDateString(undefined, { day: "numeric", month: "short" })) + t; };
+
+function ring(pct) {
+  const r = 26, c = 2 * Math.PI * r;
+  return `<svg class="ring" viewBox="0 0 64 64" role="img" aria-label="${pct}% complete"><circle class="bg" cx="32" cy="32" r="${r}"/>
+    <circle class="fg" cx="32" cy="32" r="${r}" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - pct / 100)}" transform="rotate(-90 32 32)"/>
+    <text x="32" y="32">${pct}%</text></svg>`;
+}
+
+async function load() {
+  const d = await api("GET", "/api/life");
+  $("optNudge").checked = d.nudges; $("optInbox").checked = d.inbox_autopilot;
+  const t = d.today;
+  $("today").innerHTML = t.length ? t.map((x) => `<div class="task${x.due.slice(0, 10) < todayIso ? " over" : ""}">
+      <input type="checkbox" data-task="${esc(x.id)}" aria-label="Done: ${esc(x.title)}"><span>${esc(x.title)}</span><small>${x.due.slice(0, 10) < todayIso ? "overdue · " : ""}${esc(fmtDue(x.due))}</small></div>`).join("")
+    : `<div class="empty">Nothing due today.${d.upcoming.length ? " Next: " + esc(d.upcoming[0].title) + " (" + esc(fmtDue(d.upcoming[0].due)) + ")" : ""}</div>`;
+  $("habits").innerHTML = d.habits.length ? d.habits.map((h) => `<div class="habit"><b title="${esc(h.name)}">${esc(h.name)}</b>
+      <div class="dots" aria-label="${h.rate}% of the last 14 days">${h.days.map(([day, on]) => `<i class="${on ? "on" : ""}" title="${day}"></i>`).join("")}</div>
+      <span class="streak">${h.streak ? "🔥 " + h.streak : ""}</span>
+      <button class="chk${h.today ? " on" : ""}" data-habit="${esc(h.id)}" data-on="${h.today}" aria-label="${h.today ? "Undo" : "Done"} ${esc(h.name)} today">✓</button></div>`).join("")
+    : `<div class="empty">No habits yet. Add one below, or tell JARVIS "track a habit: gym every day".</div>`;
+  $("missions").innerHTML = d.missions.length ? d.missions.map((m) => {
+    const p = m.progress, st = p.status === "behind" ? "s-behind" : p.status === "complete" ? "s-complete" : "s-on";
+    return `<div class="card mission"><div class="mtop">${ring(p.pct)}<div><h3>${esc(m.title)}</h3>
+        <span class="chip ${st}">${esc(p.status)}</span><span class="hint">due ${esc(fmtDue(m.deadline))}${m.daily_minutes ? ` · ~${m.daily_minutes} min/day` : ""}</span></div></div>
+      ${m.why ? `<div class="why">${esc(m.why)}</div>` : ""}
+      <div>${m.milestones.map((x) => `<label class="ms${x.done ? " done" : ""}${!x.done && x.due && x.due < todayIso ? " late" : ""}">
+        <input type="checkbox" data-task="${esc(x.task_id)}" ${x.done ? "checked" : ""}><span>${esc(x.title)}</span><small>${esc(fmtDue(x.due))}</small></label>`).join("")}</div>
+      <div class="row"><button class="btn sm" data-replan="${esc(m.id)}">Re-plan</button><button class="btn sm" data-archive="${esc(m.id)}">Archive</button></div></div>`;
+  }).join("") : `<div class="empty">No missions yet. Give JARVIS a goal and a deadline above.</div>`;
+  const ib = d.inbox;
+  $("inAt").textContent = ib.at ? "last run " + ib.at.replace("T", " ") : "not run yet";
+  $("inSum").innerHTML = ib.summary ? `<p>${esc(ib.summary)} <span class="hint">${ib.drafts} drafts · ${ib.tasks} tasks added</span></p>` : "";
+  $("inbox").innerHTML = (ib.items || []).map((i) => `<div class="mail"><span class="cat c-${esc(i.category)}">${esc(i.category)}</span>
+      <div><b>${esc(i.from)} · ${esc(i.subject)}</b><span class="g">${esc(i.gist)}</span>
+      ${i.drafted ? `<div class="d">✓ Reply draft ready in Gmail</div>` : ""}${i.task ? `<div class="d">✓ Task: ${esc(i.task)}</div>` : ""}</div></div>`).join("")
+    || (ib.at ? `<div class="empty">Nothing important.</div>` : "");
+}
+
+document.addEventListener("change", async (e) => {
+  const t = e.target.closest("[data-task]");
+  if (t) { await api("POST", `/api/life/task/${encodeURIComponent(t.dataset.task)}`, { done: t.checked }); load(); }
+});
+document.addEventListener("click", async (e) => {
+  const h = e.target.closest("[data-habit]");
+  if (h) { await api("POST", "/api/life/habit", { action: h.dataset.on === "true" ? "undo" : "done", name: h.dataset.habit }); load(); }
+  const rp = e.target.closest("[data-replan]");
+  if (rp) { rp.disabled = true; rp.innerHTML = `<span class="spin"></span>Re-planning…`; await api("POST", `/api/life/mission/${rp.dataset.replan}`, { replan: true, note: "Re-plan requested from the Life page" }); load(); }
+  const ar = e.target.closest("[data-archive]");
+  if (ar) { await api("POST", `/api/life/mission/${ar.dataset.archive}`, { archive: true }); load(); }
+});
+$("habitF").onsubmit = async (e) => { e.preventDefault(); if (!$("hName").value.trim()) return;
+  await api("POST", "/api/life/habit", { action: "add", name: $("hName").value.trim(), remind: $("hTime").value }); $("hName").value = $("hTime").value = ""; load(); };
+$("missionF").onsubmit = async (e) => { e.preventDefault(); if (!$("mGoal").value.trim()) return;
+  $("mBtn").disabled = true; $("mBtn").innerHTML = `<span class="spin"></span>Planning…`;
+  try { await api("POST", "/api/life/mission", { goal: $("mGoal").value.trim(), deadline: $("mDate").value }); $("mGoal").value = $("mDate").value = ""; }
+  catch (err) { $("mGoal").value = err.message; }
+  $("mBtn").disabled = false; $("mBtn").textContent = "Plan mission"; load(); };
+$("inBtn").onclick = async () => { $("inBtn").disabled = true; $("inSum").innerHTML = `<p><span class="spin"></span>Reading your inbox and writing drafts… (1–2 minutes)</p>`;
+  try { await api("POST", "/api/life/inbox"); } catch (err) { $("inSum").innerHTML = `<p>${esc(err.message)}</p>`; } $("inBtn").disabled = false; load(); };
+$("optNudge").onchange = (e) => api("POST", "/api/settings", { nudges: e.target.checked });
+$("optInbox").onchange = (e) => api("POST", "/api/settings", { inbox_autopilot: e.target.checked });
+
+// Plan my day: ask JARVIS through the live connection, stream the reply here
+let ws, planning = false;
+(function connect() { ws = new WebSocket(`ws://${location.host}/ws`); ws.onclose = () => setTimeout(connect, 2000);
+  ws.onmessage = (e) => { if (!planning) return; const m = JSON.parse(e.data), log = $("planLog");
+    if (m.type === "delta") log.lastChild.textContent += m.text || "";
+    if (m.type === "error") log.lastChild.textContent += "\n" + (m.text || "");
+    if (m.type === "done") { planning = false; $("planBtn").disabled = false; load(); } }; })();
+$("planBtn").onclick = () => {
+  if (ws.readyState !== 1) return;
+  planning = true; $("planBtn").disabled = true;
+  $("planLog").classList.add("on"); $("planLog").innerHTML = `<div class="hint"><span class="spin"></span>Planning your day…</div><div></div>`;
+  ws.send(JSON.stringify({ type: "ask", text: "Plan my day: use plan_day and today's calendar, then propose a time-blocked schedule. Don't create calendar events until I confirm." }));
+};
+load();
+setInterval(load, 60000);
+</script>
+</body>
+</html>

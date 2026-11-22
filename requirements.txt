@@ -1,0 +1,44 @@
+# Core
+claude-agent-sdk
+fastapi
+uvicorn[standard]
+websockets
+httpx
+python-dotenv
+cryptography
+loguru
+psutil
+
+# Voice: wake word, speech to text, speech
+openwakeword
+faster-whisper
+edge-tts
+kokoro-onnx
+sounddevice
+miniaudio
+PyAudioWPatch
+
+# PC control, screen, camera
+pycaw
+comtypes
+mss
+pillow
+opencv-python
+mediapipe
+pywebview
+pystray
+
+# Files, documents, study
+pypdf
+pypdfium2
+python-docx
+reportlab
+openpyxl
+pandas
+numpy
+matplotlib
+youtube-transcript-api
+
+# Speech engine: pick ONE
+#   NVIDIA GPU:  pip install onnxruntime-gpu nvidia-cuda-runtime nvidia-cudnn-cu13 nvidia-cufft nvidia-curand
+#   CPU only:    pip install onnxruntime

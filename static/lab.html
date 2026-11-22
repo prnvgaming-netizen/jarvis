@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JARVIS Lab</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M12 4h8M14 4v9L7 26a2 2 0 0 0 2 3h14a2 2 0 0 0 2-3l-7-13V4' fill='none' stroke='%2300e5ff' stroke-width='2.5'/></svg>">
+<style>
+  :root { --bg: #050b12; --panel: #0b1621; --line: #16314a; --text: #dcefff; --dim: #7f9bb3; --c: #00d8f0; --ok: #3ddc97; --warn: #f5b942; --bad: #ff5d73; --vio: #a99bff; }
+  :root[data-theme="light"] { --bg: #f3f7fb; --panel: #fff; --line: #d3e0ec; --text: #0e2233; --dim: #557086; --c: #007f99; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 14px 24px; border-bottom: 1px solid var(--line); flex-wrap: wrap; position: sticky; top: 0; background: var(--bg); z-index: 5; }
+  header h1 { margin: 0; font-size: 18px; letter-spacing: .2em; color: var(--c); font-weight: 600; }
+  header nav { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+  a, button, input, textarea, select { font: inherit; }
+  .btn { background: transparent; color: var(--text); border: 1px solid var(--line); padding: 6px 13px; border-radius: 8px; cursor: pointer; text-decoration: none; font-size: 13px; white-space: nowrap; }
+  .btn:hover { border-color: var(--c); }
+  .btn.primary { background: var(--c); color: #001018; border-color: var(--c); font-weight: 600; }
+  .btn.ok { border-color: var(--ok); color: var(--ok); } .btn.bad { border-color: var(--bad); color: var(--bad); }
+  .btn.sm { padding: 2px 9px; font-size: 12px; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+  main { padding: 20px 24px 60px; max-width: 1400px; margin: 0 auto; columns: 3 420px; column-gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; break-inside: avoid; margin: 0 0 16px; min-width: 0; }
+  .card h2 { margin: 0; font-size: 13px; letter-spacing: .15em; text-transform: uppercase; color: var(--c); font-weight: 600; }
+  .card .sub { font-size: 12.5px; color: var(--dim); margin: 2px 0 10px; }
+  .head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .head .right { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+  input, textarea, select { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; font-size: 13.5px; min-width: 0; }
+  textarea { width: 100%; resize: vertical; }
+  .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+  .row > input, .row > textarea { flex: 1; }
+  .item { border-top: 1px solid var(--line); padding: 9px 0; font-size: 13.5px; }
+  .item:first-of-type { border-top: 0; }
+  .item b { font-weight: 600; }
+  .item .d { color: var(--dim); font-size: 12.5px; }
+  .item .acts { display: flex; gap: 5px; margin-top: 6px; flex-wrap: wrap; }
+  .tag { font-size: 10.5px; padding: 1px 7px; border-radius: 99px; border: 1px solid var(--line); text-transform: uppercase; letter-spacing: .05em; margin-left: 6px; vertical-align: 1px; }
+  .tag.enabled, .tag.pass, .tag.done { color: var(--ok); border-color: var(--ok); } .tag.review, .tag.queued, .tag.running, .tag.building { color: var(--warn); border-color: var(--warn); }
+  .tag.failed, .tag.fail, .tag.disabled { color: var(--bad); border-color: var(--bad); }
+  .hint { font-size: 12px; color: var(--dim); }
+  .pre { white-space: pre-wrap; font-size: 12.5px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; max-height: 220px; overflow: auto; margin-top: 6px; }
+  .verdict { border-left: 3px solid var(--c); padding-left: 10px; margin: 6px 0; }
+  details summary { cursor: pointer; color: var(--dim); font-size: 12.5px; }
+  .switch { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--dim); cursor: pointer; }
+  .switch input { accent-color: var(--c); }
+  .big { font-size: 20px; font-weight: 600; }
+  #qr { background: #fff; padding: 8px; border-radius: 8px; display: inline-block; margin-top: 8px; }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; place-items: center; z-index: 20; padding: 16px; }
+  .modal.on { display: grid; }
+  .modal .box { background: var(--panel); border: 1px solid var(--c); border-radius: 12px; width: min(900px, 100%); max-height: 85vh; display: flex; flex-direction: column; }
+  .modal pre { margin: 0; padding: 14px; overflow: auto; font: 12.5px/1.5 Consolas, monospace; }
+  .modal .bar { display: flex; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); align-items: center; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--c); border-radius: 10px; padding: 10px 16px; display: none; max-width: min(640px, 92vw); z-index: 30; white-space: pre-wrap; font-size: 13.5px; }
+  .busy { opacity: .6; pointer-events: none; }
+  @media (max-width: 560px) { header, main { padding-left: 16px; padding-right: 16px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>LAB</h1><span class="hint">Mk VIII–X · JARVIS that grows, senses and is everywhere</span>
+  <nav><a class="btn" href="/">Command Center</a><a class="btn" href="/timeline">Timeline</a><a class="btn" href="/holo">Holo</a><a class="btn" href="/lens">Lens</a><a class="btn" href="/operator">Operator</a></nav>
+</header>
+<main id="main"><p class="hint">Loading…</p></main>
+<div class="modal" id="modal"><div class="box"><div class="bar"><b id="mtitle"></b><button class="btn sm" style="margin-left:auto" onclick="closeModal()">Close</button></div><pre id="mbody"></pre></div></div>
+<div class="toast" id="toast"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+try { const t = localStorage.getItem("jarvis-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+let L = null;
+function toast(m, ms = 6000) { const t = $("toast"); t.textContent = m; t.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => (t.style.display = "none"), ms); }
+async function api(url, body, method) {
+  const r = await fetch(url, body !== undefined ? {method: method || "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)} : {});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.detail || r.statusText);
+  return j;
+}
+async function act(tool, args, el) {
+  if (el) el.classList.add("busy");
+  try { const r = await api("/api/lab/act", {tool, args}); L = r.lab; render(); toast(r.message); return r.message; }
+  catch (e) { toast("⚠ " + e.message); } finally { if (el) el.classList.remove("busy"); }
+}
+function val(id) { const e = $(id); return e ? e.value.trim() : ""; }
+function closeModal() { $("modal").classList.remove("on"); }
+async function showCode(slug) {
+  try { const r = await api("/api/lab/tool/" + slug + "/code"); $("mtitle").textContent = slug + ".py"; $("mbody").textContent = r.code; $("modal").classList.add("on"); } catch (e) { toast(e.message); }
+}
+const tag = (s) => `<span class="tag ${esc(s)}">${esc(s)}</span>`;
+const when = (s) => esc((s || "").replace("T", " ").slice(5, 16));
+
+function card(id, title, sub, body, right = "") {
+  return `<section class="card" id="c-${id}"><div class="head"><h2>${title}</h2><div class="right">${right}</div></div><div class="sub">${sub}</div>${body}</section>`;
+}
+
+function render() {
+  const d = L, out = [];
+  // 1 self-built tools
+  out.push(card("tools", "Self-built tools", "Ask for an ability JARVIS doesn't have. It writes the code, test-runs it, fixes errors, then you review and enable it.",
+    `<div class="row"><textarea id="tbuild" rows="2" placeholder="e.g. check Indian Railways PNR status · live INR↔USD rate · my CGPA from a marks CSV"></textarea></div>
+     <div class="row"><button class="btn primary" onclick="act('build_tool',{request: val('tbuild')}, this); $('tbuild').value=''">Build it</button><span class="hint">≈1 min · you'll be told when it's ready</span></div>` +
+    (d.tools.length ? d.tools.map((t) => `<div class="item"><b>${esc(t.name || t.slug)}</b>${tag(t.status)} <span class="hint">${t.uses || 0} uses · ${t.lines || "?"} lines</span>
+      <div class="d">${esc(t.description || t.request)}</div>
+      ${t.params && Object.keys(t.params).length ? `<div class="hint">params: ${esc(Object.entries(t.params).map(([k, v]) => k + " (" + v + ")").join(", "))}</div>` : ""}
+      ${t.test_output ? `<details><summary>Test run output</summary><div class="pre">${esc(t.test_output)}</div></details>` : ""}
+      ${t.log && t.log.length ? `<details><summary>Build log</summary><div class="pre">${esc(t.log.join("\n"))}</div></details>` : ""}
+      <div class="acts">${t.status !== "building" ? `<button class="btn sm" onclick="showCode('${esc(t.slug)}')">View code</button>` : ""}
+        ${["review", "disabled"].includes(t.status) ? `<button class="btn sm ok" onclick="act('enable_tool',{name:'${esc(t.slug)}'})">Enable</button>` : ""}
+        ${t.status === "enabled" ? `<button class="btn sm" onclick="tryTool('${esc(t.slug)}')">Try</button><button class="btn sm" onclick="act('my_tools',{action:'disable',name:'${esc(t.slug)}'})">Disable</button>` : ""}
+        ${t.status !== "building" ? `<button class="btn sm bad" onclick="confirm('Delete this tool?') && act('my_tools',{action:'delete',name:'${esc(t.slug)}'})">Delete</button>` : ""}</div></div>`).join("") : `<p class="hint">No self-built tools yet.</p>`)));
+  // 2 self-review
+  const rep = d.reports[0];
+  out.push(card("review", "Self-improvement", "Every night JARVIS reviews its own conversations, finds what went wrong and writes rules for itself.",
+    (rep ? `<div class="verdict"><div class="hint">Review of ${esc(rep.date)} · ${rep.chats} chats</div>${esc(rep.text)}</div>` : `<p class="hint">No review yet. It runs at 03:30, or review now.</p>`) +
+    `<div class="hint" style="margin-top:8px">Lessons JARVIS follows (${d.lessons.length})</div>` +
+    (d.lessons.map((l) => `<div class="item">${esc(l.rule)} <button class="btn sm" title="${esc(l.why)}" onclick="act('self_review',{action:'forget',lesson:'${esc(l.id)}'})">×</button></div>`).join("") || `<p class="hint">None yet.</p>`),
+    `<label class="switch"><input type="checkbox" ${d.settings.self_review ? "checked" : ""} onchange="setting({self_review:this.checked})">nightly</label><button class="btn sm" onclick="act('self_review',{action:'run'}, this.closest('.card'))">Review yesterday</button>`));
+  // 3 automation ideas
+  out.push(card("auto", "Routine → automation", `JARVIS notices apps you open at the same time every day and offers to do it for you. ${d.usage_days} day(s) of usage recorded (needs ~1 week).`,
+    (d.suggestions.map((s) => `<div class="item">${esc(s.text)}<div class="acts"><button class="btn sm ok" onclick="act('automation_suggestions',{action:'accept',id:'${s.id}'})">Automate (${esc(s.name)})</button><button class="btn sm" onclick="act('automation_suggestions',{action:'dismiss',id:'${s.id}'})">Dismiss</button></div></div>`).join("") || `<p class="hint">No repeating routines spotted yet.</p>`),
+    `<label class="switch"><input type="checkbox" ${d.settings.usage_tracking ? "checked" : ""} onchange="setting({usage_tracking:this.checked})">track app usage</label><button class="btn sm" onclick="act('automation_suggestions',{action:'refresh'}, this.closest('.card'))">Analyse</button>`));
+  // 10 council
+  out.push(card("council", "The Council", "Four advisors (Advocate, Skeptic, Strategist, Future You) debate your decision with your context; a judge gives the verdict.",
+    `<div class="row"><input id="cq" placeholder="Should I take the summer internship or do GSoC?"><button class="btn primary" onclick="convene(this)">Convene</button></div>` +
+    d.council.map((s) => `<div class="item"><b>${esc(s.question)}</b> <span class="hint">${when(s.at)}</span>
+      <div class="verdict">${esc(s.verdict.verdict)} <span class="tag">${esc(s.verdict.confidence)}</span><div class="d">Next step: ${esc(s.verdict.next_step)}</div></div>
+      <details><summary>Reasons & advisors</summary><div class="pre">${esc((s.verdict.reasons || []).map((r) => "• " + r).join("\n") + "\n\nWould change if: " + (s.verdict.conditions || "") + "\n\n" + s.opinions.map((o) => o.name.toUpperCase() + "\n" + o.text).join("\n\n"))}</div></details></div>`).join("")));
+  // 11 night shift
+  out.push(card("night", "Night shift", `Queue work for tonight. Background agents start at ${esc(d.night_time)} and the results are in your morning briefing.`,
+    `<div class="row"><input id="nt" placeholder="Compare the best laptops under ₹60k for coding"><button class="btn primary" onclick="act('night_shift',{action:'add',task:val('nt')}); $('nt').value=''">Queue</button></div>` +
+    (d.night.slice().reverse().map((j) => `<div class="item">${esc(j.task)}${tag(j.status)}${j.note ? `<div class="d">→ note “${esc(j.note)}”</div>` : ""}${j.summary ? `<div class="d">${esc(j.summary)}</div>` : ""}
+      ${j.status === "queued" ? `<div class="acts"><button class="btn sm" onclick="act('night_shift',{action:'cancel',id:'${j.id}'})">Cancel</button></div>` : ""}</div>`).join("") || `<p class="hint">Nothing queued.</p>`),
+    `<input type="time" value="${esc(d.night_time)}" onchange="setting({night_time:this.value})" style="width:110px"><button class="btn sm" onclick="act('night_shift',{action:'run_now'})">Start now</button>`));
+  // 7 twin
+  out.push(card("twin", "Digital twin", d.twin.built ? `Learned your writing style ${when(d.twin.built)} from ${d.twin.samples} samples. Drafts only — nothing is sent without you.` : "Learns how you write (your sent Gmail + your chats) so drafts sound like you. Inbox autopilot uses it too.",
+    `<div class="row"><input id="tw-to" placeholder="To (Prof. Sharma, Mom…)" style="max-width:180px"><input id="tw-kind" placeholder="email / whatsapp" style="max-width:130px"></div>
+     <div class="row"><textarea id="tw-about" rows="2" placeholder="About: ask for an extension on the DBMS assignment till Monday"></textarea></div>
+     <div class="row"><button class="btn primary" onclick="twinDraft(this)">Draft as me</button></div><div id="tw-out"></div>` +
+    (d.twin.style ? `<details><summary>Your style profile</summary><div class="pre">${esc(d.twin.style)}</div></details>` : ""),
+    `<button class="btn sm" onclick="act('write_as_me',{action:'learn'}, this.closest('.card'))">${d.twin.built ? "Re-learn" : "Learn my style"}</button>`));
+  // 9 patterns
+  const P = d.patterns;
+  out.push(card("patterns", "Prediction engine", P.at ? `Analysed ${when(P.at)} over ${P.days || "?"} days. Refreshes on Sundays.` : "Finds patterns in your screen time, sleep, spending and focus, and warns you before trouble.",
+    ((P.warnings || []).map((w) => `<div class="item" style="color:var(--warn)">⚠ ${esc(w.text)} <span class="hint">${esc(w.when || "")}</span></div>`).join("") +
+     (P.patterns || []).map((p) => `<div class="item"><b>${esc(p.title)}</b> <span class="tag">${esc(p.confidence)}</span><div class="d">${esc(p.detail)}</div></div>`).join("")) || `<p class="hint">Needs about a week of data.</p>`,
+    `<button class="btn sm" onclick="act('my_patterns',{refresh:true}, this.closest('.card'))">Analyse now</button>`));
+  // 12 coding partner
+  out.push(card("code", "Coding partner", "Watches a project. Every time you save, it re-runs your build/tests and tells you the moment it breaks; say “fix it” and JARVIS repairs it.",
+    `<div class="row"><input id="cp-path" placeholder="C:\\path\\to\\project"></div><div class="row"><input id="cp-cmd" placeholder="python -m pytest -q · javac *.java · npm test"><button class="btn primary" onclick="act('watch_project',{action:'add',path:val('cp-path'),command:val('cp-cmd')}, this.closest('.card'))">Watch</button></div>` +
+    d.projects.map((p) => `<div class="item"><b>${esc(p.name)}</b>${tag((p.last || {}).status || "not run")} <span class="hint">${esc(p.command)}</span><div class="d">${esc(p.path)}</div>
+      ${p.last && p.last.error ? `<div class="d" style="color:var(--bad)">${esc(p.last.error)}</div>` : ""}
+      ${p.last ? `<details><summary>Output (${when(p.last.at)}, ${p.last.secs}s)</summary><div class="pre">${esc(p.last.output)}</div></details>` : ""}
+      <div class="acts"><button class="btn sm" onclick="act('project_status',{name:'${esc(p.id)}',run:true}, this.closest('.item'))">Run now</button>
+      ${p.last && p.last.status === "fail" ? `<button class="btn sm ok" onclick="toast('Say or type to JARVIS: “fix the ${esc(p.name)} build” — it reads the error, edits the code (you approve) and re-runs.', 9000)">Fix it</button>` : ""}
+      <button class="btn sm bad" onclick="act('watch_project',{action:'remove',name:'${esc(p.id)}'})">Stop watching</button></div></div>`).join("")));
+  // 6 places
+  const pl = d.places, fx = pl.fix || {};
+  out.push(card("places", "Places", `Location triggers from your phone's GPS or the Wi-Fi you're on. Now: <b>${esc(pl.current || "not at a saved place")}</b>` + (fx.pc_wifi ? ` · PC Wi-Fi “${esc(fx.pc_wifi)}”` : "") + (fx.lat != null ? ` · GPS ${fx.lat.toFixed(4)},${fx.lon.toFixed(4)}` : ""),
+    `<div class="row"><input id="pl-name" placeholder="Home / College / Gym"><button class="btn primary" onclick="act('places',{action:'add_here',name:val('pl-name')}, this.closest('.card'))">I'm here now — save it</button></div>` +
+    pl.list.map((p, i) => `<div class="item"><b>${esc(p.name)}</b> <span class="hint">${p.wifi ? "Wi-Fi “" + esc(p.wifi) + "” " : ""}${p.lat != null ? "GPS ±" + (p.radius || 150) + "m" : ""}</span>
+      <div class="row"><input id="pa-${i}" value="${esc(p.on_arrive || "")}" placeholder="When I arrive: e.g. silence my phone and read today's timetable"></div>
+      <div class="row"><input id="pl-${i}" value="${esc(p.on_leave || "")}" placeholder="When I leave: e.g. arm Guardian mode"></div>
+      <div class="acts"><button class="btn sm ok" onclick="act('places',{action:'set',name:'${esc(p.name)}',on_arrive:val('pa-${i}'),on_leave:val('pl-${i}')})">Save actions</button><button class="btn sm bad" onclick="act('places',{action:'remove',name:'${esc(p.name)}'})">Remove</button></div></div>`).join(""),
+    `<button class="btn sm" onclick="act('places',{action:'where'})">Where am I?</button>`));
+  // 4 calls
+  const c = d.call;
+  out.push(card("calls", "Call agent", "JARVIS phones someone from your Android and handles the conversation itself — phone on speaker next to the PC. It always says it's an AI and never shares sensitive info or agrees to pay.",
+    (c && c.status !== "ended" ? `<div class="verdict">On a call with <b>${esc(c.who)}</b> (${esc(c.status)}) — <a href="/call?id=${esc(c.id)}">open the call page</a></div>` : "") +
+    `<div class="row"><input id="cl-who" placeholder="Who (contact name or number)" style="max-width:200px"><input id="cl-goal" placeholder="Goal: ask if they're open Sunday and book a table for 4 at 8pm"></div>
+     <div class="row"><button class="btn primary" onclick="confirm('JARVIS will place a real call from your phone. Continue?') && act('call_for_me',{who:val('cl-who'),goal:val('cl-goal')}, this.closest('.card'))">Call for me</button></div>` +
+    d.calls.map((x) => `<div class="item"><b>${esc(x.who)}</b> <span class="hint">${when(x.started)}</span><div class="d">${esc(x.summary)}</div></div>`).join("")));
+  // 14 mood
+  const m = d.mood;
+  out.push(card("mood", "Mood sense", "Short webcam glances (nothing saved) estimate whether you look tired, tense or upbeat. JARVIS adapts its tone and suggests breaks.",
+    `<div class="big">${m.on ? esc(m.label || "reading…") : "off"}</div>${m.last && m.last.present ? `<div class="hint">last glance · tired ${m.last.tired} · tense ${m.last.stressed} · smiling ${m.last.happy}</div>` : ""}${m.error ? `<div class="hint" style="color:var(--bad)">${esc(m.error)}</div>` : ""}`,
+    `<button class="btn sm ${m.on ? "bad" : "ok"}" onclick="act('mood_sense',{action:'${m.on ? "off" : "on"}'})">${m.on ? "Turn off" : "Turn on"}</button>`));
+  // 15 satellites
+  const n = d.lan;
+  out.push(card("lan", "Satellites", "Turn any phone, tablet or old laptop on your Wi-Fi into a JARVIS speaker (“Hey Jarvis” in every room) or a camera Lens. Paired devices only, encrypted.",
+    n.enabled ? `<div class="hint">Scan with the device's camera, accept the security warning once (self-signed certificate), allow the microphone.</div><div id="qr"></div>
+      <div class="pre">${esc(n.pair_url)}</div><div class="hint">Lens on that device: <a href="${esc(n.lens_url)}">${esc(n.lens_url.replace(/\?t=.*/, ""))}</a> · Windows may ask to allow Python through the firewall — allow it for private networks.</div>`
+      : `<p class="hint">Off. Turning it on opens JARVIS to your home network on port ${n.port} (token-protected).</p>${n.error ? `<p class="hint" style="color:var(--bad)">${esc(n.error)}</p>` : ""}`,
+    `<button class="btn sm ${n.enabled ? "bad" : "ok"}" onclick="lanToggle(${!n.enabled})">${n.enabled ? "Turn off" : "Turn on"}</button>`));
+  // 8, 13, 5 links
+  out.push(card("more", "Timeline · Holo · Lens", "The rest of Mk VIII–X lives on its own pages.",
+    `<div class="item"><a class="btn" href="/timeline">Life timeline</a> <span class="hint">every day: apps, chats, money, notes, journal — searchable</span></div>
+     <div class="item"><a class="btn" href="/holo">Holographic JARVIS</a> <span class="hint">3D reactive orb with live data; talk to it; full-screen it on the TV</span></div>
+     <div class="item"><a class="btn" href="/lens">Lens</a> <span class="hint">point a camera: describe, live-narrate, solve homework/circuits, read & translate</span></div>`));
+  $("main").innerHTML = out.join("");
+  if (n.enabled && window.QRCode && $("qr")) new QRCode($("qr"), {text: n.pair_url, width: 180, height: 180});
+}
+
+async function setting(b) { try { L = await api("/api/lab/settings", b); render(); toast("Saved."); } catch (e) { toast(e.message); } }
+async function lanToggle(on) { try { const r = await api("/api/lan", {enabled: on}); toast(r.message); L = await api("/api/lab"); render(); } catch (e) { toast(e.message); } }
+async function convene(btn) { const q = val("cq"); if (!q) return; toast("The council is debating… (~30 s)", 30000); await act("council", {question: q}, btn.closest(".card")); }
+async function twinDraft(btn) {
+  const m = await act("write_as_me", {action: "draft", to: val("tw-to"), kind: val("tw-kind") || "message", about: val("tw-about")}, btn.closest(".card"));
+  if (m) setTimeout(() => { $("tw-out").innerHTML = `<div class="pre">${esc(m.replace(/^Draft in the user's voice \(not sent\):\n/, ""))}</div>`; }, 50);
+}
+async function tryTool(slug) {
+  const t = L.tools.find((x) => x.slug === slug), args = {};
+  for (const k of Object.keys(t.params || {})) { const v = prompt(`${k}: ${t.params[k]}`); if (v === null) return; args[k] = v; }
+  await act("use_tool", {name: slug, args});
+}
+async function load() { try { L = await api("/api/lab"); render(); } catch (e) { $("main").innerHTML = `<p class="hint">Can't reach JARVIS (${esc(e.message)}).</p>`; } }
+load();
+setInterval(async () => { if (document.hidden || document.activeElement.matches("input,textarea")) return; try { L = await api("/api/lab"); render(); } catch (e) {} }, 20000);
+</script>
+</body>
+</html>
