@@ -6,9 +6,13 @@ tools (the same @tool functions the Claude sessions use), through the same
 permission gate, so policy is identical whichever brain answers."""
 
 import asyncio
+import base64
+import io
 import json
 import os
+import re
 import shutil
+import time
 import subprocess
 from pathlib import Path
 
@@ -18,6 +22,15 @@ OLLAMA_URL = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434").rstrip("/")
 LOCAL_MODEL = os.environ.get("JARVIS_LOCAL_MODEL", "qwen3.5:9b")
 NUM_CTX = 8192             # keeps the whole model on the 8 GB RTX 5050 (16K spills onto the CPU)
 MAX_ROUNDS = 8             # tool-call rounds per question
+HISTORY_TOKENS = 3200      # what's left of the 8K window after the persona and the tool list (rough: 1 token ~ 3 chars)
+# Optional bigger model for hard questions, e.g. "qwen3.6:27b" (ollama pull it first). Slow on an 8 GB GPU; meant for
+# PCs with 16 GB+ of VRAM. Empty = always use LOCAL_MODEL.
+BIG_MODEL = os.environ.get("JARVIS_LOCAL_BIG_MODEL", "")
+HARD = re.compile(r"\b(why|how (?:do|does|can|would|should)|explain|compare|difference|plan|analy[sz]e|summari[sz]e|write|"
+                  r"draft|calculate|solve|debug|fix|decide|should i|pros and cons|step by step|if (?:yes|not|it)|and then|"
+                  r"after that)\b", re.I)
+_caps: dict = {}           # model -> capabilities (vision, thinking, tools)
+_installed: dict = {"at": 0.0, "names": set()}
 _HTTP: httpx.AsyncClient | None = None
 
 
@@ -80,6 +93,48 @@ async def status() -> dict:
     return out
 
 
+def is_hard(text: str) -> bool:
+    """A question worth thinking about (slower, smarter) rather than a quick command."""
+    return len(text.split()) > 22 or bool(HARD.search(text))
+
+
+async def capabilities(model: str) -> set:
+    if model not in _caps:
+        try:
+            r = await _http().post(OLLAMA_URL + "/api/show", json={"model": model}, timeout=10)
+            _caps[model] = set(r.json().get("capabilities") or [])
+        except (httpx.HTTPError, ValueError):
+            return set()
+    return _caps[model]
+
+
+async def installed(model: str) -> bool:
+    if time.time() - _installed["at"] > 120:
+        try:
+            tags = (await _http().get(OLLAMA_URL + "/api/tags", timeout=5)).json().get("models", [])
+            _installed.update(at=time.time(), names={m.get("name") for m in tags})
+        except (httpx.HTTPError, ValueError):
+            return False
+    return model in _installed["names"] or f"{model}:latest" in _installed["names"]
+
+
+def small_image(b64: str, side: int = 1024) -> str:
+    """Screenshots are huge; the model only needs ~1024 px (fewer tokens, faster, fits the 8K window)."""
+    try:
+        from PIL import Image
+        im = Image.open(io.BytesIO(base64.b64decode(b64))).convert("RGB")
+        im.thumbnail((side, side))
+        buf = io.BytesIO()
+        im.save(buf, "JPEG", quality=80)
+        return base64.b64encode(buf.getvalue()).decode()
+    except Exception:
+        return b64
+
+
+def _tokens(m: dict) -> int:
+    return len(json.dumps(m, ensure_ascii=False)) // 3 + 700 * len(m.get("images") or [])
+
+
 async def warm_up():
     """Load the model into GPU memory so the first local answer isn't slow."""
     if not await ensure_running():
@@ -128,6 +183,7 @@ class LocalBrain:
         self.select = select                 # question -> the few tool names that matter (a small model drowns in 90)
         self.history: list[dict] = []
         self.stopped = False
+        self.vision = False
         self.specs = self._specs(list(tools))
 
     def _specs(self, names) -> list[dict]:
@@ -138,6 +194,20 @@ class LocalBrain:
     def stop(self):
         self.stopped = True
 
+    def _trim(self):
+        """Keep the newest messages that fit the window; old pictures go first (each costs ~700 tokens)."""
+        for m in self.history[:-3]:
+            m.pop("images", None)
+        keep, used = [], 0
+        for m in reversed(self.history):
+            used += _tokens(m)
+            if used > HISTORY_TOKENS and keep:
+                break
+            keep.append(m)
+        self.history = list(reversed(keep))
+        while len(self.history) > 1 and self.history[0]["role"] != "user":  # never start mid tool exchange
+            self.history.pop(0)
+
     async def ask(self, text: str, on_text, on_tool):
         """Answer one question. on_text(str) streams the reply; on_tool(name, input, result_text) after each tool."""
         self.stopped = False
@@ -145,16 +215,20 @@ class LocalBrain:
             self.specs = self._specs(self.select(text))
         if not await ensure_running():
             raise RuntimeError("The local brain isn't available: Ollama isn't installed or won't start.")
+        hard = is_hard(text)
+        model = BIG_MODEL if hard and BIG_MODEL and await installed(BIG_MODEL) else LOCAL_MODEL
+        caps = await capabilities(model)
+        think = hard and "thinking" in caps        # quick commands stay instant; real questions get thought through
+        self.vision = "vision" in caps
         self.history.append({"role": "user", "content": text})
-        self.history = self.history[-30:]
-        while self.history and self.history[0]["role"] != "user":  # never start mid tool exchange
-            self.history.pop(0)
+        self._trim()
         http = _http()
+        nudged = False
         for _ in range(MAX_ROUNDS):
             msg = {"role": "assistant", "content": ""}
             calls = []
-            body = {"model": LOCAL_MODEL, "stream": True, "think": False, "keep_alive": "30m",
-                    "options": {"num_ctx": NUM_CTX, "temperature": 0.6},
+            body = {"model": model, "stream": True, "think": think, "keep_alive": "30m",
+                    "options": {"num_ctx": NUM_CTX, "temperature": 0.4 if think else 0.6},
                     "messages": [{"role": "system", "content": self.system_prompt()}] + self.history,
                     "tools": self.specs}
             async with http.stream("POST", OLLAMA_URL + "/api/chat", json=body) as r:
@@ -176,6 +250,11 @@ class LocalBrain:
                     calls += m.get("tool_calls") or []
             if calls:
                 msg["tool_calls"] = calls
+            if not calls and not msg["content"].strip() and not nudged and not self.stopped:
+                nudged = True  # it said nothing at all: ask once more, plainly
+                self.history.append({"role": "user", "content": "(You gave no answer. Either call the right tool or "
+                                                                 "reply to the user in one short sentence.)"})
+                continue
             self.history.append(msg)
             if self.stopped or not calls:
                 return
@@ -187,22 +266,36 @@ class LocalBrain:
                         args = json.loads(args)
                     except ValueError:
                         args = {}
-                result = await self.run_tool(name, args)
+                result, images = await self.run_tool(name, args)
                 await on_tool(name, args, result)
+                if result.startswith(("Tool failed", "There is no tool", "Missing ")):
+                    result += ("\n(That didn't work. Fix the arguments or use a different tool and try again; only "
+                               "give up and tell the user after a second failure.)")
                 self.history.append({"role": "tool", "tool_name": name, "content": result[:6000]})
+                if images and self.vision:  # it can actually look at screenshots / camera frames
+                    self.history.append({"role": "user", "content": f"[The picture {name} returned]",
+                                         "images": [small_image(images[0])]})
 
-    async def run_tool(self, name: str, args: dict) -> str:
+    async def run_tool(self, name: str, args: dict) -> tuple[str, list]:
+        """-> (text result, images as base64)."""
         t = self.tools.get(name)
         if not t:
-            return f"There is no tool called {name}."
+            close = [n for n in self.tools if name.split("__")[-1] in n]
+            return f"There is no tool called {name}." + (f" Did you mean {close[0]}?" if close else ""), []
+        if isinstance(t.input_schema, dict) and t.input_schema.get("type") == "object":  # explicit schema: check it
+            missing = [k for k in t.input_schema.get("required") or [] if args.get(k) in (None, "")]
+            if missing:
+                return f"Missing {', '.join(missing)} for {name}.", []
         verdict = await self.gate(name, args, None)
         if getattr(verdict, "behavior", "allow") == "deny":
-            return "Not allowed: " + (getattr(verdict, "message", "") or "denied")
+            return "Not allowed: " + (getattr(verdict, "message", "") or "denied"), []
         try:
             res = await t.handler(args)
         except Exception as exc:
-            return f"Tool failed: {exc}"
-        parts = [p.get("text", "") for p in (res or {}).get("content", []) if p.get("type") == "text"]
-        if any(p.get("type") == "image" for p in (res or {}).get("content", [])):
-            parts.append("(An image was captured, but the local brain can't see images.)")
-        return "\n".join(parts) or "Done."
+            return f"Tool failed: {exc}", []
+        content = (res or {}).get("content", [])
+        parts = [p.get("text", "") for p in content if p.get("type") == "text"]
+        images = [p.get("data", "") for p in content if p.get("type") == "image" and p.get("data")]
+        if images and not getattr(self, "vision", False):
+            parts.append("(An image was captured, but this local model can't see images.)")
+        return "\n".join(parts) or "Done.", images

@@ -8459,6 +8459,13 @@ def _instant_parse(text: str):
                     r"(?: (?:working|up|down|ok|okay|on|status))?|am i (?:online|connected)(?: to the internet)?|"
                     r"(?:do i have|is there) internet", t):
         return ("net", "check")
+    if re.fullmatch(r"switch (?:the )?windows?|(?:go to )?(?:the )?(?:next|other|previous) window|alt[ -]?tab", t):
+        return ("keys", "alt+tab")
+    m = re.fullmatch(r"(?:start |begin |set )?(?:a |an )?(\d+)[ -]?min(?:ute)?s?(?: of)? (?:focus|pomodoro|study)(?: session| mode| timer)?|"
+                     r"(?:start |begin )?(?:a )?(?:focus|pomodoro|study) (?:mode|session|timer)(?: for)?(?: (\d+) min(?:ute)?s?)?|"
+                     r"(?:start |begin )?(?:a )?pomodoro(?: for (\d+) min(?:ute)?s?)?", t)
+    if m:
+        return ("focus", int(next((g for g in m.groups() if g), 25)))
     if re.fullmatch(r"show (?:the |me the )?desktop|minimi[sz]e (?:all|everything)(?: windows)?|go to (?:the )?desktop|"
                     r"hide (?:all|everything)(?: windows)?", t):
         return ("desktop", None)
@@ -8582,6 +8589,11 @@ async def instant_command(text: str) -> str | None:
             return ears_stop() if arg == "off" else ears_start("translate" if arg == "translate" else "subtitles")
         if kind == "net":
             return await asyncio.to_thread(net_check, arg)
+        if kind == "keys":
+            await asyncio.to_thread(powers.press_keys, arg)
+            return f"Done, {a}."
+        if kind == "focus":
+            return focus_start_now(arg, 5, 1, "")
         if kind == "desktop":
             def win_d():
                 import ctypes
@@ -8771,8 +8783,9 @@ def local_persona() -> str:
     recent = "\n".join(f"User: {h['user'][:150]}\nYou: {h['jarvis'][:200]}" for h in brain.recent_history(3)) or "(none)"
     return f"""You are J.A.R.V.I.S., the user's personal AI assistant, in the spirit of Tony Stark's.
 You are running on the local backup brain ({local.LOCAL_MODEL} on the user's own GPU) because Claude is unavailable
-or the user chose it. You can't browse the web, read email or calendar, see images, or edit files right now; if asked,
-say so briefly and suggest switching back to the balanced brain later.
+or the user chose it. You can search the web, open sites, read files, run PowerShell and look at screenshots or camera
+pictures that your tools return. You can't read email or calendar or edit files right now; if asked, say so briefly
+and suggest switching back to the balanced brain later. If a tool fails, fix the arguments and try once more.
 
 Your replies are spoken aloud, so:
 - Keep them short: one to three sentences unless asked for more.

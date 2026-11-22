@@ -62,7 +62,23 @@ None of these were trained for JARVIS. They are used as-is ("inference"). No dat
 - Common commands skip the AI entirely; replies are streamed and spoken sentence by sentence
 - Unloaded automatically when RAM gets tight
 
+- **Sees pictures:** screenshots and camera frames from its tools are shrunk to 1024 px and shown to the model
+- **Thinks only when it's worth it:** quick commands answer instantly; "why / explain / compare / if…" questions use
+  Qwen's thinking mode
+- **Retries:** a failed tool call comes back with a hint, and it tries once more before giving up
+- **Smart memory:** the conversation is trimmed to fit the 8K window, newest first, old pictures dropped first
+  (16K would fit but makes it ~30% slower: 40 → 28 tokens/s)
+
 Benchmark on 40 real requests: right tool 38/40, ~1.2 s per answer.
+
+### Optional: a bigger backup model for hard questions
+On a PC with a 16 GB+ GPU, add a bigger model for the hard questions (quick commands stay on the fast 9B):
+```powershell
+ollama pull qwen3.6:27b
+setx JARVIS_LOCAL_BIG_MODEL "qwen3.6:27b"
+```
+Restart JARVIS. On an 8 GB laptop GPU a 27B model runs mostly from RAM (roughly 20–60 s per answer), so it's off by
+default. Model weights live in Ollama, not in this repo (GitHub's file limit is 100 MB).
 
 ---
 
