@@ -3,7 +3,8 @@
 # The full desktop experience (voice, camera, Windows PC control, local GPU brain) needs the native Windows
 # install (SETUP JARVIS.bat). In Docker you get the server, dashboard, Claude brain, memory, notes, tasks,
 # routines, and phone (ADB over Wi-Fi) / Sony TV (network) control.
-FROM python:3.11-slim
+# Same Python as the Windows install (the code uses 3.12+ f-string syntax)
+FROM python:3.13-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -20,7 +21,8 @@ COPY requirements-docker.txt .
 RUN pip install --no-cache-dir -r requirements-docker.txt
 
 # Windows-API stand-ins so Windows-only modules import cleanly on Linux (see docker/sitecustomize.py)
-COPY docker/sitecustomize.py /usr/local/lib/python3.11/site-packages/sitecustomize.py
+COPY docker/sitecustomize.py /tmp/sitecustomize.py
+RUN cp /tmp/sitecustomize.py "$(python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')/sitecustomize.py"
 
 COPY . .
 RUN mkdir -p data brain
