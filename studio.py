@@ -12,7 +12,10 @@ import subprocess
 import sys
 import time
 import uuid
-import winreg
+try:
+    import winreg  # Windows only; None inside the Linux Docker image
+except ImportError:
+    winreg = None
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
