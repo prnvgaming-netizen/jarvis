@@ -122,6 +122,8 @@ _pick = threading.Lock()
 
 def warm():
     """Start the hosts in the background (each takes a while on this PC; afterwards every command is instant)."""
+    if os.name != "nt":  # no Windows PowerShell (e.g. inside the Linux Docker image)
+        return
     def go(h):
         with h.lock:
             if not h.alive():

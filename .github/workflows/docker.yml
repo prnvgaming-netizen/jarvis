@@ -13,13 +13,13 @@ jobs:
         run: docker compose up --build -d
       - name: Dashboard answers
         run: |
-          for i in $(seq 1 45); do
+          for i in $(seq 1 90); do
             if curl -fsS http://localhost:8000/ -o page.html; then
               echo "JARVIS is up after ${i}x2 s"; grep -o "<title>[^<]*" page.html || true; exit 0
             fi
             sleep 2
           done
-          echo "JARVIS did not answer"; docker compose logs --tail 80; exit 1
+          echo "JARVIS did not answer"; docker compose ps; docker compose logs; exit 1
       - name: Server log
         if: always()
         run: docker compose logs --tail 40
