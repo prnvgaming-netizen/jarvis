@@ -10,7 +10,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     JARVIS_HOST=0.0.0.0 \
     JARVIS_PORT=8000 \
-    JARVIS_NO_BROWSER=1
+    JARVIS_NO_BROWSER=1 \
+    JARVIS_DOCKER=1
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends adb ca-certificates curl \

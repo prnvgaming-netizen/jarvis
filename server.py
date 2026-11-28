@@ -2623,7 +2623,7 @@ async def vitals_loop():
                     top = await asyncio.to_thread(_top_process, "cpu")
                     await announce("Processor", f"The CPU has been pinned near {round(cpu)} percent for five minutes; "
                                                 f"{top} is the busiest.", open_window=False)
-                free = psutil.disk_usage(os.environ.get("SystemDrive", "C:") + "\\").free / 2**30
+                free = psutil.disk_usage((os.environ.get("SystemDrive", "C:") + "\\") if os.name == "nt" else "/").free / 2**30
                 if free < 5 and _say_once("disk", 86400):
                     await announce("Storage", f"Only {free:.1f} gigabytes left on the system drive. I can find large files "
                                               "and duplicates to clear.", open_window=False)
@@ -5788,6 +5788,25 @@ def ensure_cert(ip: str) -> tuple[Path, Path]:
     return cert, key
 
 
+def _docker_gateway() -> str | None:
+    """Inside the Docker image, requests from the host's published port arrive from the bridge gateway. compose
+    publishes on 127.0.0.1 only, so that address means "this computer" and is trusted like localhost."""
+    if os.environ.get("JARVIS_DOCKER") != "1":
+        return None
+    try:
+        import struct
+        for line in open("/proc/net/route").read().splitlines()[1:]:
+            f = line.split()
+            if len(f) > 2 and f[1] == "00000000":
+                return _socket.inet_ntoa(struct.pack("<L", int(f[2], 16)))
+    except Exception:
+        pass
+    return None
+
+
+LOCAL_HOSTS = {"127.0.0.1", "::1", "localhost"} | ({g} if (g := _docker_gateway()) else set())
+
+
 class LanGuard:
     """Anything not from this PC must carry the pairing token (cookie, or ?t= once). Pure ASGI so websockets are covered."""
 
@@ -5798,7 +5817,7 @@ class LanGuard:
         if scope["type"] not in ("http", "websocket"):
             return await self.app(scope, receive, send)
         host = (scope.get("client") or ("127.0.0.1", 0))[0]
-        if host in ("127.0.0.1", "::1", "localhost"):
+        if host in LOCAL_HOSTS:
             return await self.app(scope, receive, send)
         tok = settings.data.get("lan_token") or ""
         cookies = {}

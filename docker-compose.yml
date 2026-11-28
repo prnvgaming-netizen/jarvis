@@ -5,7 +5,7 @@ services:
     image: jarvis:latest
     container_name: jarvis
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"   # this computer only: JARVIS can control devices, keep it off the network
     env_file:
       - path: .env          # copy .env.example to .env and add your key (optional: the dashboard runs without it)
         required: false
