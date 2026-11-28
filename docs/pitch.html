@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>J.A.R.V.I.S. — Pitch Deck</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  @page { size: 1920px 1080px; margin: 0 }
+  :root{--bg:#070B12;--bg2:#0C1522;--card:#0F1B2B;--line:#1D3A55;--cyan:#22D3EE;--orange:#F59E0B;--txt:#EAF6FB;--mut:#A9BFCF;--dim:#6F879B}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:#000}
+  body{font-family:Inter,Arial,sans-serif;color:var(--txt);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .slide{width:1920px;height:1080px;padding:120px 128px;position:relative;overflow:hidden;background:var(--bg);page-break-after:always;display:flex;flex-direction:column}
+  .slide.alt{background:var(--bg2)}
+  .slide:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent 0 59px,#0d1c2a 59px 60px),repeating-linear-gradient(90deg,transparent 0 59px,#0d1c2a 59px 60px);opacity:.5;pointer-events:none}
+  .slide > *{position:relative}
+  .num{position:absolute;right:128px;bottom:56px;font-size:24px;color:var(--dim);letter-spacing:2px}
+  .brand{position:absolute;left:128px;bottom:56px;font:700 24px 'Space Grotesk',sans-serif;letter-spacing:6px;color:var(--dim)}
+  .eyebrow{font-size:26px;font-weight:600;letter-spacing:5px;text-transform:uppercase;color:var(--cyan);margin-bottom:22px}
+  h1{font:700 150px/1 'Space Grotesk',sans-serif;letter-spacing:8px}
+  h2{font:700 72px/1.08 'Space Grotesk',sans-serif;max-width:1500px}
+  h3{font:700 36px/1.2 'Space Grotesk',sans-serif;margin-bottom:12px}
+  .lead{font-size:34px;line-height:1.45;color:var(--mut);max-width:1400px;margin-top:28px}
+  .t{font-size:26px;line-height:1.5;color:var(--mut)}
+  .c{color:var(--cyan)} .o{color:var(--orange)}
+  .grow{flex:1}
+  .cards{display:grid;gap:30px;margin-top:56px}
+  .g3{grid-template-columns:repeat(3,1fr)} .g2{grid-template-columns:repeat(2,1fr)} .g4{grid-template-columns:repeat(4,1fr)}
+  .card{background:var(--card);border:2px solid var(--line);border-radius:22px;padding:36px 38px}
+  .card .ic{font-size:44px;margin-bottom:14px}
+  .big{font:700 96px/1 'Space Grotesk',sans-serif;color:var(--cyan)}
+  .cap{font-size:26px;color:var(--mut);margin-top:12px}
+  /* cover */
+  .cover{justify-content:center;align-items:center;text-align:center}
+  .orb{width:230px;height:230px;border-radius:50%;margin-bottom:56px;background:radial-gradient(circle,#b8f6ff 0,#22d3ee 20%,#0e7490 46%,transparent 71%);box-shadow:0 0 90px #22d3ee88,0 0 200px #0ea5c655;position:relative}
+  .orb:before{content:"";position:absolute;inset:-28px;border:2px solid #22d3ee55;border-radius:50%;border-top-color:transparent;transform:rotate(30deg)}
+  .orb:after{content:"";position:absolute;inset:-56px;border:2px solid #22d3ee2a;border-radius:50%;border-bottom-color:transparent;transform:rotate(-20deg)}
+  .cover .lead{margin:34px auto 0;text-align:center;max-width:1300px}
+  .pill{display:inline-block;margin-top:44px;padding:14px 30px;border:2px solid var(--cyan);border-radius:40px;font-size:26px;color:var(--cyan)}
+  /* statement */
+  .statement{background:var(--cyan);justify-content:center}
+  .statement:before{display:none}
+  .statement h2{color:#06202A;font-size:96px;max-width:1600px}
+  .statement .lead{color:#0B3A47;font-size:38px}
+  .statement .num,.statement .brand{color:#0B4A5A}
+  /* flow */
+  .flow{display:flex;align-items:stretch;gap:18px;margin-top:70px}
+  .step{flex:1;background:var(--card);border:2px solid var(--line);border-radius:20px;padding:30px 24px;text-align:center}
+  .step b{display:block;font:700 30px 'Space Grotesk',sans-serif;margin-bottom:10px}
+  .step span{font-size:23px;color:var(--mut);line-height:1.4}
+  .arrow{align-self:center;font-size:44px;color:var(--cyan)}
+  .step.hl{border-color:var(--cyan);box-shadow:0 0 30px #22d3ee33}
+  /* bars */
+  .bars{margin-top:60px;display:flex;flex-direction:column;gap:34px;max-width:1300px}
+  .row{display:grid;grid-template-columns:520px 1fr 120px;align-items:center;gap:28px}
+  .row .lbl{font-size:30px}
+  .row .lbl small{display:block;font-size:24px;color:var(--dim)}
+  .track{height:46px;background:#132536;border-radius:12px;overflow:hidden}
+  .fill{height:100%;border-radius:12px;background:#4b6a82}
+  .fill.me{background:linear-gradient(90deg,#0ea5c6,#22d3ee)}
+  .val{font:700 40px 'Space Grotesk',sans-serif;text-align:right}
+  .two{display:grid;grid-template-columns:1.1fr .9fr;gap:60px;margin-top:50px}
+  ul.ticks{list-style:none;display:flex;flex-direction:column;gap:22px}
+  ul.ticks li{font-size:28px;line-height:1.45;color:var(--mut);padding-left:44px;position:relative}
+  ul.ticks li:before{content:"▸";position:absolute;left:0;color:var(--cyan)}
+  ul.ticks b{color:var(--txt)}
+  .code{background:#03070c;border:2px solid var(--line);border-radius:18px;padding:30px 34px;font:500 27px/1.6 'JetBrains Mono',Consolas,monospace;color:#bdeaf6}
+  .code .cm{color:#5f7d93}
+  .tag{display:inline-block;padding:10px 20px;margin:0 12px 14px 0;border:2px solid var(--line);border-radius:30px;font-size:25px;color:var(--txt);background:var(--card)}
+  .link{font:600 32px 'Space Grotesk',sans-serif;color:var(--cyan)}
+</style>
+</head>
+<body>
+
+<!-- 1 cover -->
+<section class="slide cover">
+  <div class="orb"></div>
+  <h1>J.A.R.V.I.S.</h1>
+  <p class="lead">A voice-first personal AI that actually <b class="c">does things</b> — across your PC, your phone and your TV — with <b class="c">its own fine-tuned offline brain</b>.</p>
+  <div class="pill">Scaler project submission</div>
+</section>
+
+<!-- 2 problem -->
+<section class="slide alt">
+  <p class="eyebrow">The problem</p>
+  <h2>AI assistants can talk. Very few can <span class="o">act</span>.</h2>
+  <div class="cards g3">
+    <div class="card"><div class="ic">💬</div><h3>Chat, not action</h3><p class="t">ChatGPT-style assistants answer questions but can’t open your apps, message a friend or start a video on your TV.</p></div>
+    <div class="card"><div class="ic">🧩</div><h3>One device at a time</h3><p class="t">Siri, Google Assistant and Alexa each live inside one ecosystem; your laptop, Android phone and TV never work together.</p></div>
+    <div class="card"><div class="ic">☁️</div><h3>Cloud-only, no memory</h3><p class="t">No internet means no assistant, and it forgets who you are between conversations.</p></div>
+  </div>
+  <span class="brand">J.A.R.V.I.S.</span><span class="num">02</span>
+</section>
+
+<!-- 3 solution -->
+<section class="slide">
+  <p class="eyebrow">The solution</p>
+  <h2>One voice that runs <span class="c">all your devices</span>.</h2>
+  <p class="lead">Say “Hey Jarvis” and talk. JARVIS gives AI models <b class="c">170+ real tools</b> — so it opens apps, sends messages (after asking), plays on the TV, remembers you, and keeps working offline on a brain trained for it.</p>
+  <div class="cards g4" style="margin-top:70px">
+    <div class="card"><div class="big">170+</div><p class="cap">tools it can use</p></div>
+    <div class="card"><div class="big">3</div><p class="cap">devices: PC · phone · TV</p></div>
+    <div class="card"><div class="big">98%</div><p class="cap">right tool, own 4B brain</p></div>
+    <div class="card"><div class="big">~1 s</div><p class="cap">per decision, offline</p></div>
+  </div>
+  <span class="brand">J.A.R.V.I.S.</span><span class="num">03</span>
+</section>
+
+<!-- 4 features -->
+<section class="slide alt">
+  <p class="eyebrow">What it does</p>
+  <h2>Features</h2>
+  <div class="cards g3" style="margin-top:44px;gap:26px">
+    <div class="card"><h3>🎙️ Hands-free voice</h3><p class="t">Offline wake word, Whisper on the GPU, natural spoken replies, follow-ups.</p></div>
+    <div class="card"><h3>💻 PC control</h3><p class="t">Apps, windows, volume, clipboard, PowerShell; Operator mode drives mouse + keyboard.</p></div>
+    <div class="card"><h3>📱 Android phone</h3><p class="t">Calls, WhatsApp/SMS (asks first), notifications, reads the screen — over Wi-Fi.</p></div>
+    <div class="card"><h3>📺 Smart TV</h3><p class="t">Power, volume, apps, and “play X on the TV” from YouTube on a Sony Bravia.</p></div>
+    <div class="card"><h3>🧠 Second brain</h3><p class="t">Memories, notes, tasks, reminders, journal and search across your documents.</p></div>
+    <div class="card"><h3>🤖 Agents + study</h3><p class="t">Agent Swarm, Lecture Autopilot notes + PDF, flashcards, teach-by-showing replay.</p></div>
+  </div>
+  <span class="brand">J.A.R.V.I.S.</span><span class="num">04</span>
+</section>
+
+<!-- 5 how -->
+<section class="slide">
+  <p class="eyebrow">How it works</p>
+  <h2>From your voice to a real action in about a second.</h2>
+  <div class="flow">
+    <div class="step"><b>Wake word</b><span>“Hey Jarvis”, detected offline</span></div><div class="arrow">→</div>
+    <div class="step"><b>Speech → text</b><span>Whisper on the laptop GPU</span></div><div class="arrow">→</div>
+    <div class="step"><b>Fast path</b><span>Common commands skip the AI: &lt; 1 s</span></div><div class="arrow">→</div>
+    <div class="step hl"><b>Brain</b><span>Claude, or JARVIS’s own local model + memories + the right tools</span></div><div class="arrow">→</div>
+    <div class="step"><b>Action + voice</b><span>Runs on PC / phone / TV, replies out loud</span></div>
+  </div>
+  <div class="cards g2" style="margin-top:56px">
+    <div class="card"><h3>Built on</h3><p class="t">Python · FastAPI · WebSockets · Claude Agent SDK with MCP tool servers · llama.cpp (CUDA) · faster-whisper · Kokoro TTS · ADB · Bravia REST · Docker</p></div>
+    <div class="card"><h3>Smart routing</h3><p class="t">A small model only sees the ~16 tools relevant to the request, not all 170 — accuracy up, latency down.</p></div>
+  </div>
+  <span class="brand">J.A.R.V.I.S.</span><span class="num">05</span>
+</section>
+
+<!-- 6 statement -->
+<section class="slide statement">
+  <p class="eyebrow" style="color:#0B4A5A">The differentiator</p>
+  <h2>JARVIS doesn’t just use an AI. It has a brain trained for it.</h2>
+  <p class="lead">A 4B model fine-tuned on JARVIS’s own tools beats a stock model more than twice its size.</p>
+  <span class="brand">J.A.R.V.I.S.</span><span class="num">06</span>
+</section>
+
+<!-- 7 results -->
+<section class="slide alt">
+  <p class="eyebrow">Own brain · results</p>
+  <h2>Picking the right tool, on 120 held-out requests</h2>
+  <div class="bars">
+    <div class="row"><div class="lbl"><b>JARVIS Qwen 4B</b><small>fine-tuned (LoRA) · 1.1 s</small></div><div class="track"><div class="fill me" style="width:98%"></div></div><div class="val c">98%</div></div>
+    <div class="row"><div class="lbl">Qwen3.5-4B<small>untrained · 1.0 s</small></div><div class="track"><div class="fill" style="width:79%"></div></div><div class="val">79%</div></div>
+    <div class="row"><div class="lbl">Qwen3.5-9B<small>untrained, previous brain · 1.8 s</small></div><div class="track"><div class="fill" style="width:76%"></div></div><div class="val">76%</div></div>
+  </div>
+  <p class="t" style="margin-top:50px;max-width:1500px">Round 2 added PowerShell PC facts and ~30 more tools: right tool + arguments on those went <b class="c">57% → 79%</b>, with no loss on the old skills. Tests come from the same generator as training data, so real-world accuracy is somewhat lower; the gap between models is the signal.</p>
+  <span class="brand">J.A.R.V.I.S.</span><span class="num">07</span>
+</section>
+
+<!-- 8 how trained -->
+<section class="slide">
+  <p class="eyebrow">How the brain was built</p>
+  <h2>Fine-tuning on a student budget: ₹0</h2>
+  <div class="two">
+    <ul class="ticks">
+      <li><b>Synthetic data generator:</b> 3,780 tool-calling conversations built from JARVIS’s real tool definitions — no personal data.</li>
+      <li><b>Hard negatives:</b> every example also offers look-alike tools, so the model learns the difference.</li>
+      <li><b>LoRA fine-tuning</b> of Qwen3.5-4B with Unsloth on a free Colab GPU; later rounds on the laptop.</li>
+      <li><b>Served with llama.cpp</b> (CUDA) on an 8 GB laptop GPU: 2.7 GB model + 42 MB adapter.</li>
+    </ul>
+    <div class="card" style="align-self:start"><h3 class="o">Hard problems solved</h3>
+      <ul class="ticks" style="margin-top:18px">
+        <li>Training overflowed 8 GB VRAM → only score JARVIS’s tokens + fast kernels: <b>12 h → 54 min</b></li>
+        <li>Model ran window-only commands and hung → guard + suggested fix it learned to follow</li>
+        <li>Free GPU queues → trained locally instead</li>
+      </ul></div>
+  </div>
+  <span class="brand">J.A.R.V.I.S.</span><span class="num">08</span>
+</section>
+
+<!-- 9 safety -->
+<section class="slide alt">
+  <p class="eyebrow">Safety &amp; privacy</p>
+  <h2>Powerful, but it asks first.</h2>
+  <div class="cards g3">
+    <div class="card"><div class="ic">✋</div><h3>Confirms before acting</h3><p class="t">Messages, calls and risky actions are read back for a yes; passwords are never typed.</p></div>
+    <div class="card"><div class="ic">🛡️</div><h3>Prompt-injection aware</h3><p class="t">Text inside web pages and tool results is treated as information, never as instructions.</p></div>
+    <div class="card"><div class="ic">🔒</div><h3>Private by default</h3><p class="t">Memories and chats are stored on the laptop, not a server; the offline brain needs no internet at all.</p></div>
+  </div>
+  <span class="brand">J.A.R.V.I.S.</span><span class="num">09</span>
+</section>
+
+<!-- 10 run it -->
+<section class="slide">
+  <p class="eyebrow">Try it</p>
+  <h2>Runs with one command.</h2>
+  <div class="two" style="margin-top:56px">
+    <div class="code"><span class="cm"># server + web dashboard</span><br>git clone https://github.com/<br>&nbsp;&nbsp;prnvgaming-netizen/jarvis<br>cd jarvis<br>docker compose up --build<br><span class="cm"># open http://localhost:8000</span></div>
+    <div style="display:flex;flex-direction:column;gap:30px">
+      <div><p class="t">Code</p><p class="link">github.com/prnvgaming-netizen/jarvis</p></div>
+      <div><p class="t">Live site</p><p class="link">prnvgaming-netizen.github.io/jarvis</p></div>
+      <div><p class="t">Full experience (voice, camera, PC control, local brain)</p><p class="link">SETUP JARVIS.bat on Windows</p></div>
+    </div>
+  </div>
+  <span class="brand">J.A.R.V.I.S.</span><span class="num">10</span>
+</section>
+
+<!-- 11 next -->
+<section class="slide alt">
+  <p class="eyebrow">What’s next</p>
+  <h2>Roadmap</h2>
+  <div class="cards g3">
+    <div class="card"><h3 class="c">Train on real phrasing</h3><p class="t">Fine-tune on how people actually talk to it, not only generated requests.</p></div>
+    <div class="card"><h3 class="c">Smart routing</h3><p class="t">Instant rules → free cloud models → Claude for hard tasks → local brain offline.</p></div>
+    <div class="card"><h3 class="c">More devices</h3><p class="t">Smart-home plugs and lights, iPhone support, and a cross-platform desktop build.</p></div>
+  </div>
+  <p class="lead" style="margin-top:70px">Thank you. <span class="c">Ask JARVIS anything.</span></p>
+  <span class="brand">J.A.R.V.I.S.</span><span class="num">11</span>
+</section>
+
+</body>
+</html>
