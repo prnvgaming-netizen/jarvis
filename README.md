@@ -176,6 +176,9 @@ JARVIS is built for Windows, so a few modules call Windows system libraries on i
 tools report "not available" instead of crashing. A GitHub Action ([.github/workflows/docker.yml](.github/workflows/docker.yml))
 builds the image and checks the dashboard answers on every push.
 
+The port is published on `127.0.0.1` only: JARVIS can control devices, so the dashboard is reachable from this
+computer and nowhere else. Other devices still have to pair, exactly as in the native install.
+
 ## Setup (Windows)
 
 1. Get a **Claude Pro or Max** plan at [claude.ai](https://claude.ai).
