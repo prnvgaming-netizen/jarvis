@@ -3,15 +3,20 @@
 ![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white)
 ![Claude](https://img.shields.io/badge/Brain-Claude%20Opus%205.5-D97757)
-![Ollama](https://img.shields.io/badge/Offline-Qwen%20via%20Ollama-000000)
+![Local brain](https://img.shields.io/badge/Offline-own%20fine--tuned%20Qwen%204B-000000)
+![Docker](https://img.shields.io/badge/Docker-one%20command-2496ED?logo=docker&logoColor=white)
 ![Tools](https://img.shields.io/badge/tools-170%2B-00b8d4)
 
 Say **"Hey Jarvis"** and talk. JARVIS controls the PC, an Android phone and a smart TV, remembers things about you,
 searches your files, helps you study, and can hand big jobs to teams of AI agents.
 
-JARVIS is **not a model I trained**. It is a Python app that uses existing, already-trained AI models as its brain
-(Claude, and Qwen as an offline backup) and gives them 170+ tools to act on the real world. The intelligence comes
-from the models; the abilities come from this code.
+JARVIS is a Python app that gives AI models 170+ tools to act on the real world. Its main brain is Claude; its
+offline brain is **its own model: Qwen3.5-4B fine-tuned on JARVIS's tools** (LoRA, trained in this repo, see
+[training/](training/)). The fine-tuned 4B picks the right tool 98% of the time on held-out requests, against 76% for
+the stock Qwen 9B it replaced, at ~1.1 s per decision on a laptop GPU.
+
+**Quick start:** `docker compose up --build` and open http://localhost:8000 (see [Docker](#docker)), or the full
+Windows install below.
 
 ```
 "Hey Jarvis"  ->  wake word (offline)  ->  speech to text (Whisper, on the GPU)
@@ -39,7 +44,7 @@ from the models; the abilities come from this code.
 | **Agents** | Background research agents, and an Agent Swarm (3–5 agents in parallel) with a live Mission Control page |
 | **Security** | Guardian: webcam face recognition, alerts on strangers; presence lock |
 | **Extras** | Gmail & Calendar (via Claude connectors), Telegram chat, hand-gesture mouse, 3D Forge, holographic wallpaper, inner "mind" |
-| **Offline backup** | Switches to a local Qwen model when Claude is unavailable |
+| **Offline brain** | JARVIS's own fine-tuned Qwen 4B (llama.cpp, on the laptop GPU) when Claude is unavailable |
 
 ---
 
@@ -50,15 +55,24 @@ from the models; the abilities come from this code.
 | Fast | Claude Haiku 5.5 | Quick chat |
 | Balanced (default) | Claude Opus 5.5 | Everyday use, tools, PC control |
 | Deep | Claude Fable 5.2 | Hard reasoning, background agents |
-| Local (offline) | Qwen 3.5 9B via Ollama | Backup when Claude is unavailable — runs on the laptop's GPU |
+| Local (offline) | **Qwen3.5-4B fine-tuned for JARVIS** (LoRA, llama.cpp) | Offline brain, runs on the laptop's GPU; stock Qwen 9B via Ollama as fallback |
 
-None of these were trained for JARVIS. They are used as-is ("inference"). No dataset was collected.
+The Claude models are used as-is. The local brain was **fine-tuned for JARVIS** in three rounds on synthetic
+tool-calling data generated from JARVIS's own tool definitions (no personal data):
 
-### How the local Qwen is kept fast
-- 9B model, 4-bit quantized (~6.6 GB) so it fits entirely in an 8 GB GPU
+| Local model | Right tool | Right tool + arguments | Median time |
+| --- | --- | --- | --- |
+| **JARVIS Qwen 4B, fine-tuned (round 2)** | **98%** (new skills 95%) | **94%** (new skills 79%) | 1.1 s |
+| Qwen3.5-4B, untrained | 79% | 69% | 1.0 s |
+| Qwen3.5-9B, untrained (previous local brain) | 76% | 66% | 1.8 s |
+
+Details, scripts and the full method: [training/README.md](training/README.md).
+
+### How the local brain is kept fast
+- 4B model, 4-bit quantized (2.7 GB) + a 42 MB LoRA, fully on an 8 GB GPU via llama.cpp (CUDA, flash attention)
 - 8K context window (keeps it on the GPU), thinking off for voice
 - Preloaded at startup and kept in memory (`keep_alive`)
-- Only the ~24 relevant tools are offered per request (a small model gets confused by 170)
+- Only the ~16 relevant tools are offered per request (a small model gets confused by 170)
 - Common commands skip the AI entirely; replies are streamed and spoken sentence by sentence
 - Unloaded automatically when RAM gets tight
 
@@ -141,6 +155,26 @@ jarvis-py/
 never share them.
 
 ---
+
+## Docker
+
+One command starts the JARVIS server and web dashboard:
+
+```bash
+cp .env.example .env          # optional: add ANTHROPIC_API_KEY for the Claude brain
+docker compose up --build     # then open http://localhost:8000
+```
+
+| Runs in Docker | Needs the Windows install |
+| --- | --- |
+| Server, web dashboard, Claude brain, memory, notes, tasks, routines, study tools | Voice (wake word, Whisper, Kokoro), camera, Guardian |
+| Phone control (ADB over Wi-Fi), Sony TV control (network API) | Windows PC control (apps, windows, PowerShell, Operator) |
+| Data kept in Docker volumes across restarts | The local fine-tuned brain on the GPU (llama.cpp CUDA) |
+
+JARVIS is built for Windows, so a few modules call Windows system libraries on import;
+[docker/sitecustomize.py](docker/sitecustomize.py) gives them harmless stand-ins inside the Linux container, and those
+tools report "not available" instead of crashing. A GitHub Action ([.github/workflows/docker.yml](.github/workflows/docker.yml))
+builds the image and checks the dashboard answers on every push.
 
 ## Setup (Windows)
 

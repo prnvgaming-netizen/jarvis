@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>J.A.R.V.I.S. — a personal AI that runs your devices</title>
+<meta name="description" content="JARVIS: a voice-first personal AI for Windows that controls the PC, an Android phone and a smart TV, with its own fine-tuned offline brain.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#05080d;--panel:#0b1220;--line:#16324a;--cyan:#22d3ee;--cyan2:#0ea5c6;--txt:#d7e6f2;--mut:#8aa3b8;--ok:#34d399;--warn:#fbbf24}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.6 Inter,system-ui,sans-serif}
+  body:before{content:"";position:fixed;inset:0;background:radial-gradient(1000px 600px at 70% -10%,#0e3a52 0,transparent 60%),
+    repeating-linear-gradient(0deg,transparent 0 39px,#0b1a26 39px 40px),repeating-linear-gradient(90deg,transparent 0 39px,#0b1a26 39px 40px);opacity:.55;z-index:-1}
+  a{color:var(--cyan)}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+  nav{position:sticky;top:0;z-index:5;background:#05080dcc;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  nav .wrap{display:flex;align-items:center;justify-content:space-between;height:58px;gap:12px}
+  .logo{font:700 18px Orbitron,sans-serif;letter-spacing:.18em;color:var(--cyan);text-decoration:none}
+  nav .links{display:flex;gap:18px;flex-wrap:wrap}
+  nav .links a{color:var(--mut);text-decoration:none;font-size:14px}
+  nav .links a:hover{color:var(--txt)}
+  header{padding:80px 0 50px;text-align:center}
+  .orb{width:150px;height:150px;margin:0 auto 28px;border-radius:50%;position:relative;
+    background:radial-gradient(circle at 50% 50%,#9ff3ff 0,#22d3ee 18%,#0e7490 42%,transparent 70%);box-shadow:0 0 60px #22d3ee88,0 0 140px #0ea5c655;animation:pulse 3s ease-in-out infinite}
+  .orb:before,.orb:after{content:"";position:absolute;inset:-18px;border:1px solid #22d3ee66;border-radius:50%;border-top-color:transparent;animation:spin 6s linear infinite}
+  .orb:after{inset:-34px;border-color:#22d3ee33;border-bottom-color:transparent;animation-duration:10s;animation-direction:reverse}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes pulse{50%{box-shadow:0 0 80px #22d3eeaa,0 0 180px #0ea5c677}}
+  h1{font:700 clamp(34px,6vw,64px)/1.05 Orbitron,sans-serif;letter-spacing:.08em;margin:0 0 14px}
+  h1 span{color:var(--cyan)}
+  .tag{font-size:clamp(17px,2.4vw,21px);color:var(--mut);max-width:720px;margin:0 auto 30px}
+  .btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+  .btn{display:inline-block;padding:12px 22px;border-radius:10px;font-weight:600;text-decoration:none;border:1px solid var(--cyan2)}
+  .btn.p{background:var(--cyan);color:#022;border-color:var(--cyan)}
+  .btn.s{color:var(--cyan)}
+  section{padding:56px 0;border-top:1px solid #0f2233}
+  h2{font:700 clamp(22px,3vw,30px) Orbitron,sans-serif;letter-spacing:.06em;margin:0 0 8px}
+  .sub{color:var(--mut);margin:0 0 28px}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:44px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;text-align:center}
+  .stat b{display:block;font:700 28px Orbitron,sans-serif;color:var(--cyan)}
+  .stat small{color:var(--mut)}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+  .card h3{margin:0 0 6px;font-size:17px}
+  .card p{margin:0;color:var(--mut);font-size:15px}
+  .card .ic{font-size:22px;margin-bottom:8px}
+  .video{position:relative;aspect-ratio:16/9;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#000}
+  .video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  .video .ph{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);text-align:center;padding:20px}
+  .flow{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .step{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:14px}
+  .arrow{color:var(--cyan)}
+  table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:15px}
+  th,td{padding:12px 14px;text-align:left;border-bottom:1px solid var(--line)}
+  th{color:var(--mut);font-weight:500}
+  tr.me td{color:var(--txt);background:#0b2233}
+  .bar{height:8px;border-radius:4px;background:#12283a;overflow:hidden;min-width:90px}
+  .bar i{display:block;height:100%;background:var(--cyan)}
+  .bar.g i{background:#5b7c94}
+  pre{background:#020509;border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font-size:14px;color:#bfe9f5}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  .note{color:var(--mut);font-size:14px}
+  footer{padding:36px 0 50px;color:var(--mut);font-size:14px;text-align:center;border-top:1px solid #0f2233}
+  @media (max-width:820px){.grid{grid-template-columns:1fr 1fr}.stats{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr}nav .links{display:none}}
+  @media (max-width:520px){.grid{grid-template-columns:1fr}header{padding:56px 0 36px}}
+  @media (prefers-reduced-motion:reduce){.orb,.orb:before,.orb:after{animation:none}}
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="logo" href="#">J.A.R.V.I.S.</a>
+  <div class="links"><a href="#demo">Demo</a><a href="#features">Features</a><a href="#how">How it works</a><a href="#brain">Own brain</a><a href="#run">Run it</a></div>
+  <a class="btn s" style="padding:7px 14px" href="https://github.com/prnvgaming-netizen/jarvis">GitHub</a>
+</div></nav>
+
+<header><div class="wrap">
+  <div class="orb" aria-hidden="true"></div>
+  <h1>J.A.R.V.I.S.</h1>
+  <p class="tag">A voice-first personal AI that actually <b>does things</b> — it runs your Windows PC, your Android phone and your smart TV, remembers you, and has <b>its own fine-tuned offline brain</b>.</p>
+  <div class="btns">
+    <a class="btn p" href="#demo">▶ Watch the demo</a>
+    <a class="btn s" href="https://github.com/prnvgaming-netizen/jarvis">View the code</a>
+  </div>
+  <div class="stats">
+    <div class="stat"><b>170+</b><small>tools it can use</small></div>
+    <div class="stat"><b>3</b><small>devices: PC · phone · TV</small></div>
+    <div class="stat"><b>98%</b><small>right tool, own 4B brain</small></div>
+    <div class="stat"><b>~1 s</b><small>per decision, offline</small></div>
+  </div>
+</div></header>
+
+<section id="demo"><div class="wrap">
+  <h2>Demo</h2>
+  <p class="sub">Three minutes of JARVIS working across the PC, phone and TV.</p>
+  <div class="video" id="video">
+    <div class="ph">Demo video coming here.<br>Set the YouTube ID in <code>VIDEO_ID</code> at the bottom of this page.</div>
+  </div>
+</div></section>
+
+<section id="features"><div class="wrap">
+  <h2>What it does</h2>
+  <p class="sub">Say “Hey Jarvis” and talk — or type in the dashboard.</p>
+  <div class="grid">
+    <div class="card"><div class="ic">🎙️</div><h3>Voice, hands-free</h3><p>Offline wake word, Whisper speech-to-text on the GPU, natural voice replies, follow-ups without the wake word.</p></div>
+    <div class="card"><div class="ic">💻</div><h3>PC control</h3><p>Apps, windows, volume, clipboard, screenshots, PC health, PowerShell. Operator mode drives mouse and keyboard to finish a goal.</p></div>
+    <div class="card"><div class="ic">📱</div><h3>Android phone</h3><p>Calls, WhatsApp and SMS (asks first), notifications, apps and reading the screen — over Wi-Fi.</p></div>
+    <div class="card"><div class="ic">📺</div><h3>Smart TV</h3><p>Power, volume, apps, and “play X on the TV” straight from YouTube on a Sony Bravia.</p></div>
+    <div class="card"><div class="ic">🧠</div><h3>Second brain</h3><p>Remembers facts about you, notes, tasks and reminders, daily journal, and full-text search across your documents.</p></div>
+    <div class="card"><div class="ic">👀</div><h3>Teach by showing</h3><p>Say “watch me”, do a task once — JARVIS replays it in seconds next time.</p></div>
+    <div class="card"><div class="ic">🎓</div><h3>Study + Lecture Autopilot</h3><p>Listens to a lecture and writes notes, exam answers, flashcards and a PDF. Spaced repetition and a coding trainer.</p></div>
+    <div class="card"><div class="ic">🤖</div><h3>Agent Swarm</h3><p>Hands big jobs to 3–5 AI agents working in parallel, with a live Mission Control page.</p></div>
+    <div class="card"><div class="ic">🛡️</div><h3>Guardian</h3><p>Webcam face recognition that alerts on strangers, and a presence lock when you walk away.</p></div>
+  </div>
+</div></section>
+
+<section id="how"><div class="wrap">
+  <h2>How it works</h2>
+  <p class="sub">Common commands skip the AI entirely; everything else goes to the right brain with only the tools it needs.</p>
+  <div class="flow">
+    <div class="step">“Hey Jarvis”</div><span class="arrow">→</span>
+    <div class="step">Wake word (offline)</div><span class="arrow">→</span>
+    <div class="step">Whisper STT (GPU)</div><span class="arrow">→</span>
+    <div class="step">Instant command? &lt; 1 s</div><span class="arrow">→</span>
+    <div class="step">Claude <i>or</i> own local brain + memories + tools</div><span class="arrow">→</span>
+    <div class="step">PC · phone · TV</div><span class="arrow">→</span>
+    <div class="step">Spoken reply</div>
+  </div>
+  <div class="two" style="margin-top:26px">
+    <div class="card"><h3>Built with</h3><p>Python · FastAPI · WebSockets · Claude Agent SDK + MCP tool servers · llama.cpp (CUDA) · faster-whisper · Kokoro TTS · ADB · Bravia REST API · Docker</p></div>
+    <div class="card"><h3>Safety by design</h3><p>Messages and calls are confirmed before sending, passwords are never typed, and text inside web pages or tool results is treated as information — never as instructions.</p></div>
+  </div>
+</div></section>
+
+<section id="brain"><div class="wrap">
+  <h2>Its own brain</h2>
+  <p class="sub">When Claude isn't available, JARVIS runs on a model trained for it: Qwen3.5-4B fine-tuned (LoRA) on synthetic tool-calling data generated from JARVIS's own tool definitions — on free GPUs and a laptop.</p>
+  <table>
+    <tr><th>Local model</th><th>Right tool</th><th></th><th>Median time</th></tr>
+    <tr class="me"><td><b>JARVIS Qwen 4B, fine-tuned</b></td><td>98%</td><td><div class="bar"><i style="width:98%"></i></div></td><td>1.1 s</td></tr>
+    <tr><td>Qwen3.5-4B, untrained</td><td>79%</td><td><div class="bar g"><i style="width:79%"></i></div></td><td>1.0 s</td></tr>
+    <tr><td>Qwen3.5-9B, untrained (previous brain)</td><td>76%</td><td><div class="bar g"><i style="width:76%"></i></div></td><td>1.8 s</td></tr>
+  </table>
+  <p class="note" style="margin-top:12px">120 held-out requests covering phone, PC, TV, reminders, multi-step and follow-ups. Round 2 added PowerShell PC facts and ~30 more tools: on those, right tool + arguments went from 57% to 79% with no loss on the old skills. The test requests come from the same generator as the training data, so real-world accuracy is somewhat lower; the gap between models is the useful signal.</p>
+</div></section>
+
+<section id="run"><div class="wrap">
+  <h2>Run it</h2>
+  <div class="two">
+    <div>
+      <p class="sub" style="margin-bottom:12px">One command (server + web dashboard):</p>
+<pre>git clone https://github.com/prnvgaming-netizen/jarvis
+cd jarvis
+cp .env.example .env   # add ANTHROPIC_API_KEY
+docker compose up --build
+# open http://localhost:8000</pre>
+    </div>
+    <div>
+      <p class="sub" style="margin-bottom:12px">Full experience (voice, camera, PC control, local GPU brain) on Windows:</p>
+<pre>SETUP JARVIS.bat     # installs everything
+START JARVIS.bat     # then say "Hey Jarvis"</pre>
+      <p class="note">Docker runs the server, dashboard, Claude brain, memory and phone/TV control. Voice, camera and Windows PC control need the native install.</p>
+    </div>
+  </div>
+</div></section>
+
+<footer><div class="wrap">
+  J.A.R.V.I.S. · <a href="https://github.com/prnvgaming-netizen/jarvis">github.com/prnvgaming-netizen/jarvis</a>
+</div></footer>
+
+<script>
+  // Paste the YouTube video ID here (the part after watch?v=) once the demo is uploaded.
+  const VIDEO_ID = "";
+  if (VIDEO_ID) {
+    document.getElementById("video").innerHTML =
+      `<iframe src="https://www.youtube-nocookie.com/embed/${VIDEO_ID}" title="JARVIS demo" allow="accelerometer; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+  }
+</script>
+</body>
+</html>

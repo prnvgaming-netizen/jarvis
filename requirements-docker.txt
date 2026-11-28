@@ -1,0 +1,24 @@
+# What the server needs on Linux (Docker). Windows-only packages from requirements.txt (pycaw, comtypes,
+# PyAudioWPatch, pywebview, pystray) and the local voice / camera stack are left out: in Docker you talk to JARVIS
+# through the web dashboard.
+claude-agent-sdk
+fastapi
+uvicorn[standard]
+websockets
+httpx
+aiohttp
+python-dotenv
+cryptography
+loguru
+psutil
+edge-tts
+pillow
+pypdf
+pypdfium2
+python-docx
+reportlab
+openpyxl
+pandas
+numpy
+matplotlib
+youtube-transcript-api

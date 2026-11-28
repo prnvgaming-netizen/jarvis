@@ -15,3 +15,17 @@ models/kokoro/
 *.log
 static/index.backup-before-fx.html
 *.bak
+
+# trained model files (large)
+training/model/
+training/check/
+training/llm/
+training/.cvenv/
+training/.tvenv/
+
+# training leftovers
+training/upload2/
+*.err
+
+# secrets
+.env

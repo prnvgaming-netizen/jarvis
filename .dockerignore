@@ -1,0 +1,12 @@
+# keep personal data, models and local environments out of the image
+data/
+brain/
+.venv/
+.git/
+.env
+**/__pycache__/
+*.log
+*.err
+models/whisper/
+models/kokoro/
+training/
