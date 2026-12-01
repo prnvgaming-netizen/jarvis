@@ -53,7 +53,7 @@
 ## 🧩 What it can do
 
 <p align="center">
-  <img src="docs/assets/features.png" alt="Phone & calls, Home & TV, Second brain, Study & lectures, Agents & operator, Safe by design" width="92%">
+  <img src="docs/assets/features.png" alt="18 JARVIS features: voice, PC control, own offline brain, phone, TV, second brain, agent swarm, operator, teach by showing, 3D Forge, study, coding trainer, universal ears, mood sense, inner mind, guardian, gestures and holo desktop, safety" width="100%">
 </p>
 
 <details>
