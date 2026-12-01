@@ -45,7 +45,7 @@
 
 <p align="center">
   <a href="https://youtu.be/08gqwXBQEp4">
-    <img src="https://img.youtube.com/vi/08gqwXBQEp4/maxresdefault.jpg" alt="Watch the JARVIS demo on YouTube" width="72%">
+    <img src="docs/assets/demo-thumb.jpg" alt="Watch the JARVIS demo on YouTube" width="72%">
   </a>
   <br><sub>2-minute tour: the Command Center, the 3D Forge and the offline brain</sub>
 </p>
@@ -81,19 +81,13 @@
 
 <table>
   <tr>
-    <td width="40%" align="center">
+    <td width="38%" align="center">
       <img src="docs/assets/reactor.gif" alt="An arc reactor built by voice in the JARVIS Forge" width="100%">
-      <br><sub>"Build me a detailed arc reactor": 14 parts, 94 pieces, built by voice</sub>
+      <br><sub><b>3D Forge:</b> "build me a detailed arc reactor" → 14 parts, 94 pieces, built by voice. Explode, X-ray, blueprint, export to STL / GLB.</sub>
     </td>
-    <td width="60%" align="center">
-      <img src="docs/assets/forge.png" alt="The JARVIS Forge: parts list, assembly and export controls" width="100%">
-      <br><sub>Explode, section, X-ray, blueprint, export to STL / GLB</sub>
-    </td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center">
-      <img src="docs/assets/local-brain.png" alt="JARVIS answering on its local brain, offline" width="80%">
-      <br><sub>Switched to the <b>local</b> brain: answers about the PC with no internet, on the laptop's GPU</sub>
+    <td width="62%" align="center">
+      <img src="docs/assets/local-brain.png" alt="JARVIS answering on its local brain, offline" width="100%">
+      <br><sub><b>Offline brain:</b> switched to the <b>local</b> model, it answers about the PC with no internet, on the laptop's GPU.</sub>
     </td>
   </tr>
 </table>
